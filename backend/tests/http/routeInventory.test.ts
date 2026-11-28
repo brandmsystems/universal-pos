@@ -111,7 +111,8 @@ import { ERROR_CONTRACT, toErrorResponse } from '../../src/utils/errors/errors.j
 // /admin/days/:date/pos-editing/enable and /disable.
 // 186 -> 187: GET /api/public/restaurants/:tenantSlug/manifest -- the installable
 // POS app's manifest, public like the lookup.
-const EXPECTED_ROUTE_COUNT = 187;
+// 187 -> 188: GET /audit/recent -- the Super Admin dashboard's recent activity.
+const EXPECTED_ROUTE_COUNT = 188;
 
 const pool = { } as pg.Pool;
 const noop: RouteDefinition['handler'] = async () => ({ ok: true });

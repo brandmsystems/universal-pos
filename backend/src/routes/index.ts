@@ -259,6 +259,9 @@ export const platformRoutes = (handlers: Record<string, Handler> = {}): readonly
   return [
     { method: 'GET', url: '/tenants', plane: 'platform',
       permission: { plane: 'platform', key: 'platform.tenant.view' }, audit: 'none', handler: h('tenants') },
+    // The Super Admin dashboard's recent-activity feed: a narrow projection of the audit log.
+    { method: 'GET', url: '/audit/recent', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.audit.view' }, audit: 'none', handler: h('recentActivity') },
     { method: 'POST', url: '/tenants', plane: 'platform',
       // The ONE control-plane route that needs the owner role: provisioning
       // writes app.branch, app.app_user, app.role and app.membership with no
@@ -647,7 +650,6 @@ export const PLATFORM_KEYS_WITHOUT_ROUTES: readonly string[] = [
   'platform.role.assign',
   'platform.impersonation.write',
   'platform.impersonation.view',
-  'platform.audit.view',
   'platform.usage.view',
   // Not a route key: it widens platform.tenant.staff from the restaurants a
   // Sales person sold to every restaurant (tenantStaff.ts restaurantFor), the

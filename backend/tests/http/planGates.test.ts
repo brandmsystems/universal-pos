@@ -133,7 +133,7 @@ beforeAll(async () => {
      VALUES ($1, $2, 'argon2id$stub', 'Plan Rep', $3)`, [rep, `plans+${rep}@platform.test`, roleId]);
   versions = await ensureStandardPlans(db, rep);
 
-  redis = createRedis(process.env['REDIS_URL'] ?? 'redis://localhost:6380');
+  redis = createRedis(process.env['REDIS_URL'] ?? 'redis://localhost:6381');
   await redis.connect();
   appPool = new pg.Pool({ connectionString: process.env['DATABASE_URL_APP']!, max: 6 });
   ownerPool = new pg.Pool({ connectionString: process.env['DATABASE_URL_OWNER']!, max: 2 });

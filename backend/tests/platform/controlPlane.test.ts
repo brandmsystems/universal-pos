@@ -548,6 +548,7 @@ describe('D. entitlements carry a monotonic version', () => {
       status: 'active',
       limits: { branches: 10 },
       features: { inventory: true },
+      modules: {},
       publishedAt: new Date().toISOString(),
     };
     const downgraded: EntitlementDocument = { ...upgraded, version: 5, limits: { branches: 1 }, features: { inventory: false } };
@@ -569,7 +570,7 @@ describe('D. entitlements carry a monotonic version', () => {
     const tenantId = await freshTenant();
     const base: EntitlementDocument = {
       tenantId, version: 3, planKey: 'growth', planVersion: 1, status: 'active',
-      limits: { branches: 3 }, features: {}, publishedAt: new Date().toISOString(),
+      limits: { branches: 3 }, features: {}, modules: {}, publishedAt: new Date().toISOString(),
     };
     await cache.put(base);
     await cache.put({ ...base, limits: { branches: 99 } });
@@ -599,7 +600,7 @@ describe('D. entitlements carry a monotonic version', () => {
   it('returns 402 upgrade_required on a limit breach', async () => {
     const document: EntitlementDocument = {
       tenantId: randomUUID(), version: 1, planKey: 'growth', planVersion: 1, status: 'active',
-      limits: { branches: 3 }, features: {}, publishedAt: new Date().toISOString(),
+      limits: { branches: 3 }, features: {}, modules: {}, publishedAt: new Date().toISOString(),
     };
 
     expect(() => assertWithinLimit(document, 'branches', 3)).not.toThrow();
@@ -616,7 +617,7 @@ describe('D. entitlements carry a monotonic version', () => {
   it('treats an absent limit as deny, not unlimited', () => {
     const document: EntitlementDocument = {
       tenantId: randomUUID(), version: 1, planKey: 'growth', planVersion: 1, status: 'active',
-      limits: {}, features: {}, publishedAt: new Date().toISOString(),
+      limits: {}, features: {}, modules: {}, publishedAt: new Date().toISOString(),
     };
     expect(() => assertWithinLimit(document, 'branches', 1)).toThrow(UpgradeRequiredError);
   });

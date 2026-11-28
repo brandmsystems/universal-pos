@@ -4,7 +4,7 @@ import {
   Settings2, ShieldCheck, Store, TabletSmartphone, UtensilsCrossed, X, type LucideIcon,
 } from 'lucide-react';
 import {
-  PLAN_NAMES, lowestPlanIncluding, type AdminMenu, type AdminMenuKey, type PlanEntitlements,
+  PLAN_NAMES, lowestPlanIncluding, sectionHasModule, type AdminMenu, type AdminMenuKey, type PlanEntitlements,
   type PlanKey,
 } from '@universalpos/shared';
 import type { ReactElement } from 'react';
@@ -133,7 +133,7 @@ function sectionForPath(path: string | undefined): (typeof SECTIONS)[number] {
 
 type PlanRead =
   | { readonly state: 'loading' }
-  | { readonly state: 'known'; readonly planKey: string; readonly entitlements: PlanEntitlements; readonly menu: AdminMenu }
+  | { readonly state: 'known'; readonly planKey: string; readonly entitlements: PlanEntitlements; readonly menu: AdminMenu; readonly modules?: readonly string[] }
   | { readonly state: 'unknown' };
 
 /**
@@ -165,9 +165,13 @@ export function App(): ReactElement {
   const brand = lookup?.state === 'found' ? lookup.restaurant : null;
   // The kind of business decides the sections, their words and the look; a colour the business chose itself wins.
   const businessType = useBusinessType(brand?.businessType);
-  const typeSections = useMemo(() => visibleSections(SECTIONS, businessType), [businessType]);
-  useThemeColor(accentFor(brand?.themeColor ?? null, businessType), 'light', brand?.themeColorSecondary ?? null);
   const [plan, setPlan] = useState<PlanRead>({ state: 'loading' });
+  // What the business has switched on; null until read (or if it cannot be), when every section shows as before.
+  const enabledModules = plan.state === 'known' ? plan.modules ?? null : null;
+  const typeSections = useMemo(
+    () => visibleSections(SECTIONS, businessType).filter((section) => sectionHasModule(section.path, enabledModules)),
+    [businessType, enabledModules]);
+  useThemeColor(accentFor(brand?.themeColor ?? null, businessType), 'light', brand?.themeColorSecondary ?? null);
   // Below lg the sidebar is a drawer; this is only whether it is drawn open.
   const [navOpen, setNavOpen] = useState(false);
 
@@ -195,7 +199,7 @@ export function App(): ReactElement {
     if (session === null) return;
     let live = true;
     setPlan({ state: 'loading' });
-    api.get<{ planKey: string; entitlements: PlanEntitlements; menu: AdminMenu }>('/admin/entitlements')
+    api.get<{ planKey: string; entitlements: PlanEntitlements; menu: AdminMenu; modules?: readonly string[] }>('/admin/entitlements')
       .then((read) => { if (live) setPlan({ state: 'known', ...read }); })
       .catch(() => { if (live) setPlan({ state: 'unknown' }); });
     return () => { live = false; };

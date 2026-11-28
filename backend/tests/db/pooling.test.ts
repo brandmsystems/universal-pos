@@ -19,8 +19,8 @@ import { assertDatabaseSafety, DatabaseSafetyError } from '../../src/database/st
  * ###########################################################################
  *
  *   docker compose --profile probe up -d
- *   DATABASE_URL_POOLED=postgres://katkitchen_app:change_me@localhost:6432/katkitchen \
- *   DATABASE_URL_POOLED_STATEMENT=postgres://katkitchen_app:change_me@localhost:6433/katkitchen \
+ *   DATABASE_URL_POOLED=postgres://katkitchen_app:change_me@localhost:6442/katkitchen \
+ *   DATABASE_URL_POOLED_STATEMENT=postgres://katkitchen_app:change_me@localhost:6443/katkitchen \
  *   pnpm vitest run tests/db/pooling.test.ts
  */
 

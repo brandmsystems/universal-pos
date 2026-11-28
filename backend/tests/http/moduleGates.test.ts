@@ -126,7 +126,7 @@ beforeAll(async () => {
      VALUES ($1, $2, 'argon2id$stub', 'Module Rep', $3)`, [rep, `modules+${rep}@platform.test`, roleId]);
   proVersion = (await ensureStandardPlans(db, rep)).get('pro')!;
 
-  redis = createRedis(process.env['REDIS_URL'] ?? 'redis://localhost:6380');
+  redis = createRedis(process.env['REDIS_URL'] ?? 'redis://localhost:6381');
   await redis.connect();
   appPool = new pg.Pool({ connectionString: process.env['DATABASE_URL_APP']!, max: 6 });
   ownerPool = new pg.Pool({ connectionString: process.env['DATABASE_URL_OWNER']!, max: 2 });
@@ -283,6 +283,88 @@ describe('restaurants that existed before modules keep everything', () => {
       expect(rows.rowCount).toBe(6);
     } finally {
       await db.query('ROLLBACK');
+    }
+  });
+});
+
+/* ---------------------------------------------------- Phase 2 reads (dashboards) --- */
+
+describe('the dashboards read what the API says', () => {
+  let adminId: string;
+  const adminToken = (): string => {
+    const now = Math.floor(Date.now() / 1000);
+    return signToken({ sub: adminId, platform_role: 'super_admin', iat: now, exp: now + 600 }, KEY);
+  };
+
+  beforeAll(async () => {
+    const roleId = (await db.query<{ id: string }>(
+      `SELECT id FROM platform.platform_role WHERE key = 'super_admin'`)).rows[0]!.id;
+    adminId = randomUUID();
+    await db.query(
+      `INSERT INTO platform.platform_user (id, email, password_hash, full_name, platform_role_id)
+       VALUES ($1, $2, 'argon2id$stub', 'Dash Admin', $3)`, [adminId, `dash+${adminId}@platform.test`, roleId]);
+  });
+
+  it('the entitlement read names the enabled modules, which is what the manager sidebar follows', async () => {
+    const { made } = await createTenant({ businessType: 'general_retail' });
+    const read = await app.inject({
+      method: 'GET', url: '/api/t/admin/entitlements', headers: { authorization: `Bearer ${made!.token}` },
+    });
+    expect(read.statusCode, read.body).toBe(200);
+    expect((read.json() as { modules: string[] }).modules).toEqual([...defaultModulesFor('general_retail')].sort());
+  });
+
+  it('GET /audit/recent: the Super Admin reads the newest decisions, newest first, without their payloads', async () => {
+    const created = await app.inject({
+      method: 'POST', url: '/api/platform/tenants', headers: { ...platformHeaders(), authorization: `Bearer ${adminToken()}` },
+      payload: {
+        slug: `feed-${randomUUID().slice(0, 8)}`, name: 'Feed Probe', currency: 'INR', timezone: 'Asia/Kolkata',
+        ownerEmail: `feed-${randomUUID()}@o.test`, ownerName: 'Owner', firstBranchName: 'Main',
+        planVersionId: proVersion, taxJurisdiction: 'IN',
+      },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    // A tenant-targeted decision (an edit) names the business; provisioning has no id until it ends.
+    const edited = await app.inject({
+      method: 'PATCH', url: `/api/platform/tenants/${(created.json() as { tenantId: string }).tenantId}`,
+      headers: { ...platformHeaders(), authorization: `Bearer ${adminToken()}` }, payload: { name: 'Feed Probe' },
+    });
+    expect(edited.statusCode, edited.body).toBe(200);
+    const feed = await app.inject({
+      method: 'GET', url: '/api/platform/audit/recent?limit=5', headers: { authorization: `Bearer ${adminToken()}` },
+    });
+    expect(feed.statusCode, feed.body).toBe(200);
+    const rows = feed.json() as Array<Record<string, unknown>>;
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThanOrEqual(5);
+    expect(rows.some((row) => row['action'] === 'tenant.edited' && row['tenantName'] === 'Feed Probe'),
+      'the edit is in the feed, naming the business').toBe(true);
+    expect(rows.some((row) => row['action'] === 'tenant.provisioned')).toBe(true);
+    for (const row of rows) {
+      expect(Object.keys(row).sort()).toEqual(
+        ['action', 'actorEmail', 'actorRole', 'occurredAt', 'targetType', 'tenantId', 'tenantName']);
+    }
+    const stamps = rows.map((row) => String(row['occurredAt']));
+    expect(stamps, 'newest first').toEqual([...stamps].sort().reverse());
+  });
+
+  it('refuses a role without platform.audit.view (a Sales person), and a tenant token', async () => {
+    const sales = await app.inject({ method: 'GET', url: '/api/platform/audit/recent', headers: { authorization: `Bearer ${repToken()}` } });
+    expect(sales.statusCode).toBe(403);
+    const { made } = await createTenant({});
+    const tenant = await app.inject({ method: 'GET', url: '/api/platform/audit/recent', headers: { authorization: `Bearer ${made!.token}` } });
+    expect([401, 403]).toContain(tenant.statusCode);
+  });
+
+  it('clamps the limit: zero or a flood still answers with between 1 and 50 rows', async () => {
+    for (const limit of ['0', '-3', '100000']) {
+      const feed = await app.inject({
+        method: 'GET', url: `/api/platform/audit/recent?limit=${limit}`, headers: { authorization: `Bearer ${adminToken()}` },
+      });
+      expect(feed.statusCode, limit).toBe(200);
+      const length = (feed.json() as unknown[]).length;
+      expect(length).toBeGreaterThanOrEqual(1);
+      expect(length).toBeLessThanOrEqual(50);
     }
   });
 });

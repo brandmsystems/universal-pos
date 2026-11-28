@@ -34,7 +34,7 @@ export {
 export {
   ADMIN_SECTION_KEYS, BUSINESS_TYPES, BUSINESS_TYPE_KEYS, DEFAULT_BUSINESS_TYPE, businessTypeOf,
   isBusinessTypeKey, sectionTitle, selectableBusinessTypes,
-  BUSINESS_MODULE_KEYS, CORE_MODULE, defaultModulesFor, isBusinessModuleKey,
+  BUSINESS_MODULE_KEYS, CORE_MODULE, SECTION_MODULES, defaultModulesFor, isBusinessModuleKey, sectionHasModule,
 } from './constants/businessTypes.js';
 export type {
   ModuleGate, AdminSectionKey, BusinessTerms, BusinessTheme, BusinessTypeDefinition, BusinessTypeKey,

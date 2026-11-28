@@ -51,6 +51,7 @@ beforeEach(() => {
   answer('/plans', []);
   answer('/invoices', []);
   answer('/dunning', []);
+  answer('/audit/recent', []);
   answer('/users', []);
   answer('/sales-persons', []);
 
@@ -112,26 +113,30 @@ function shellIntact(entry: string, path: string): void {
 
 describe('console screens show a skeleton while their read is out', () => {
   it('Super Admin dashboard: tiles, chart and lists, then the figures', async () => {
-    for (const path of ['/tenants', '/plans', '/invoices', '/dunning']) hold(path);
+    for (const path of ['/tenants', '/plans', '/invoices', '/dunning', '/audit/recent']) hold(path);
     await openAs('super_admin');
     shellIntact('Dashboard', '/superadmin/dashboard');
     expect(skeletons()).toEqual(expect.arrayContaining([
-      'Restaurants', 'Monthly recurring', 'Needs chasing today', 'Invoiced',
+      'Clients', 'Monthly recurring', 'Needs chasing today', 'Invoiced',
       'invoiced by day', 'plans by subscription', 'recent invoices',
+      'clients by business type', 'subscriptions', 'recent activity',
     ]));
     expect(main()).not.toContain('Could not be read');
     expect(main()).not.toContain('No invoices have been raised');
 
-    for (const path of ['/tenants', '/plans', '/invoices', '/dunning']) await release(path);
+    for (const path of ['/tenants', '/plans', '/invoices', '/dunning', '/audit/recent']) await release(path);
     expect(skeletons()).toEqual([]);
     expect(main()).toContain('all active');
+    // The tenant read answers the by-type and by-status widgets; an empty feed says so.
+    expect(main()).toContain('Restaurant / Hotel');
+    expect(main()).toContain('Nothing has been recorded yet');
     expect(main()).toContain('No invoices have been raised');
   });
 
   it('a failed read shows its message, never a skeleton', async () => {
     answer('/tenants', { error: 'boom' }, 500);
     await openAs('super_admin');
-    expect(skeletons()).not.toContain('Restaurants');
+    expect(skeletons()).not.toContain('Clients');
     expect(main()).toContain('Could not be read just now');
   });
 

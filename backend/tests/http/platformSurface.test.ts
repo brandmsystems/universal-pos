@@ -403,7 +403,8 @@ describe('the control plane serves the whole declared surface', () => {
     // 37 -> 38: POST /tenants/:id/staff/:userId/credentials, the Sales person setting a username and password.
     // 38 -> 42: country and currency (0084) -- the countries offered, their
     // settings, and a restaurant's country-change preview and change.
-    expect(routes.length).toBe(42);
+    // 42 -> 43: GET /audit/recent, the Super Admin dashboard's recent activity.
+    expect(routes.length).toBe(43);
   });
 
   it('refuses a tenant-plane token outright, before any handler', async () => {

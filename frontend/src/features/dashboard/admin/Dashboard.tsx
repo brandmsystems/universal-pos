@@ -10,6 +10,9 @@ import { Button } from '@/components/ui/button.js';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.js';
 import { Missing } from '../../../components/admin/missing.js';
 import { cn } from '@/lib/utils.js';
+import { WidgetCard } from '../../../components/common/widgets.js';
+import { useBusiness } from '../../../lib/businessContext.js';
+import { RecentInvoices, useCatalogue } from './BusinessWidgets.js';
 
 /**
  * The owner's dashboard.
@@ -138,22 +141,7 @@ function windowFor(range: { days: number; offset: number }): { from: string; to:
 
 /* ------------------------------------------------------------- primitives --- */
 
-function DashCard(props: { title: string; hint?: string; children: ReactElement | ReactElement[] }):
-ReactElement {
-  return (
-    <Card className="min-w-0 gap-0 border-border p-[18px] transition-shadow duration-200 hover:shadow-md">
-      <CardHeader className="p-0">
-        <CardTitle className="text-[13px] font-bold uppercase tracking-wider text-muted-foreground">
-          {props.title}
-        </CardTitle>
-        {props.hint !== undefined && (
-          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{props.hint}</p>
-        )}
-      </CardHeader>
-      <CardContent className="mt-3.5 p-0">{props.children}</CardContent>
-    </Card>
-  );
-}
+const DashCard = WidgetCard;
 
 /**
  * A stat tile. Proportional figures, not tabular: equal-width digits make a
@@ -161,6 +149,8 @@ ReactElement {
  */
 function Tile(props: {
   label: string; value: string; deltaPct: number | null; comparedTo: string | null;
+  /** For a figure with no comparison at all (a count of what exists): said instead of "no comparison". */
+  note?: string;
 }): ReactElement {
   const up = props.deltaPct !== null && props.deltaPct > 0;
   const flat = props.deltaPct === 0;
@@ -175,7 +165,9 @@ function Tile(props: {
       </div>
       {/* A delta with no baseline says so. It is never drawn as 0%, which reads
           as "flat", and never as Infinity. */}
-      {props.deltaPct === null ? (
+      {props.note !== undefined ? (
+        <div className="mt-1.5 text-xs text-muted-foreground">{props.note}</div>
+      ) : props.deltaPct === null ? (
         <div className="mt-1.5 text-xs text-muted-foreground">
           no comparison {props.comparedTo === null ? '' : `· nothing in ${props.comparedTo}`}
         </div>
@@ -505,6 +497,8 @@ export function Dashboard(props: {
    */
   exceptionReport?: { included: true } | { included: false; availableOn: string };
 }): ReactElement {
+  const business = useBusiness();
+  const catalogue = useCatalogue(props.api);
   const [rangeId, setRangeId] = useState(RANGES[2]!.id);
   const [sales, setSales] = useState<Remote<SalesReport>>(unknown<SalesReport>());
   const [exceptions, setExceptions] = useState<Remote<ExceptionReport>>(
@@ -550,6 +544,8 @@ export function Dashboard(props: {
   const delta: Delta | null = sales.state === 'unknown' ? null
     : sales.value.comparison?.delta ?? null;
   const summary: Summary | null = sales.state === 'unknown' ? null : sales.value.summary;
+  const itemsSold = sales.state === 'unknown' ? 0
+    : (sales.value.dimensions['item'] ?? []).reduce((sum, row) => sum + row.quantitySold, 0);
   // Asked and not yet answered -- distinct from a read that failed.
   const salesLoading = sales.state === 'unknown' && sales.reason === 'never-read';
 
@@ -595,12 +591,23 @@ export function Dashboard(props: {
           <>
             <Tile label="Net sales" value={inr(summary.netMinor)}
               deltaPct={delta?.netPct ?? null} comparedTo={comparedTo} />
-            <Tile label="Orders" value={String(summary.orders)}
+            <Tile label={business.terms.sales} value={String(summary.orders)}
               deltaPct={delta?.ordersPct ?? null} comparedTo={comparedTo} />
-            <Tile label="Average ticket" value={inr(summary.averageTicketMinor)}
+            <Tile label={`Average ${business.terms.sale.toLowerCase()}`} value={inr(summary.averageTicketMinor)}
               deltaPct={delta?.averageTicketPct ?? null} comparedTo={comparedTo} />
-            <Tile label="Covers" value={String(summary.coversServed)}
-              deltaPct={delta?.coversPct ?? null} comparedTo={comparedTo} />
+            {business.workflow === 'kitchen_order' ? (
+              <Tile label="Covers" value={String(summary.coversServed)}
+                deltaPct={delta?.coversPct ?? null} comparedTo={comparedTo} />
+            ) : (
+              <Tile label={`${business.terms.items} sold`} value={String(itemsSold)}
+                deltaPct={null} comparedTo={comparedTo} note="units sold in this range" />
+            )}
+            {catalogue.state !== 'unknown' && (
+              <Tile label={business.terms.items} value={`${catalogue.value.active}${catalogue.value.more ? '+' : ''}`}
+                deltaPct={null} comparedTo={null}
+                note={catalogue.value.total > catalogue.value.active
+                  ? `${catalogue.value.total - catalogue.value.active} archived` : 'on sale'} />
+            )}
           </>
         )}
       </div>
@@ -624,12 +631,14 @@ export function Dashboard(props: {
               : <PaymentSplit rows={sales.value.payments} />}
         </DashCard>
 
-        <DashCard title="Top items" hint="By net, after voids, comps and discounts.">
+        <DashCard title={`Top ${business.terms.items.toLowerCase()}`} hint="By net, after voids, comps and discounts.">
           {salesLoading ? <LinesSkeleton label="top items" />
             : sales.state === 'unknown'
             ? <Missing reason={`sales · ${sales.reason}`} />
             : <TopItems rows={sales.value.dimensions['item'] ?? []} />}
         </DashCard>
+
+        <RecentInvoices api={props.api} />
 
         <DashCard title="Worth a look"
           hint="Each person against their OWN recent average, so the busiest till is not the finding.">

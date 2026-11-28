@@ -217,3 +217,20 @@ export function defaultModulesFor(type: string | null | undefined): readonly str
 export interface ModuleGate {
   readonly module: string;
 }
+
+/**
+ * The module(s) a manager section needs, any one of which is enough. A section not named
+ * here belongs to every business. The sidebar hides a section whose modules are all off;
+ * the server still decides what its routes allow (`plan: { module }`).
+ */
+export const SECTION_MODULES: Readonly<Partial<Record<AdminSectionKey, readonly string[]>>> = {
+  kitchens: ['kitchen'],
+  menu: ['menu', 'products'],
+};
+
+/** `enabled` null means the tenant's modules could not be read: show the section, as before modules existed. */
+export function sectionHasModule(section: string, enabled: readonly string[] | null): boolean {
+  if (enabled === null) return true;
+  const needed = SECTION_MODULES[section as AdminSectionKey];
+  return needed === undefined || needed.some((key) => enabled.includes(key));
+}

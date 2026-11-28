@@ -132,7 +132,7 @@ export class RedisEntitlementCache implements EntitlementCache {
 }
 
 export function createRedis(url?: string): Redis {
-  return new Redis(url ?? process.env['REDIS_URL'] ?? 'redis://localhost:6380', {
+  return new Redis(url ?? process.env['REDIS_URL'] ?? 'redis://localhost:6381', {
     // Fail fast rather than queueing forever: a request waiting on an unreachable
     // cache is a request that has already failed, it just has not said so.
     maxRetriesPerRequest: 1,
@@ -187,20 +187,20 @@ export async function warmUpEntitlements(
   let rows: readonly {
     tenant_id: string; version: string; plan_key: string; plan_version: number;
     status: string; limits: Record<string, number>; features: Record<string, boolean>;
-    published_at: string;
+    modules: Record<string, boolean>; published_at: string;
   }[];
 
   try {
     const result = await client.query<{
       tenant_id: string; version: string; plan_key: string; plan_version: number;
       status: string; limits: Record<string, number>; features: Record<string, boolean>;
-      published_at: string;
+      modules: Record<string, boolean>; published_at: string;
     }>(
       // The LATEST document per tenant. Older versions stay in the table as
       // history and must never be the one loaded.
       `SELECT DISTINCT ON (tenant_id)
               tenant_id, version::text, plan_key, plan_version, status, limits, features,
-              published_at::text
+              modules, published_at::text
          FROM platform.entitlement_document
         ORDER BY tenant_id, version DESC`,
     );
@@ -223,6 +223,7 @@ export async function warmUpEntitlements(
       status: row.status as EntitlementDocument['status'],
       limits: row.limits,
       features: row.features,
+      modules: row.modules,
       publishedAt: row.published_at,
     };
 

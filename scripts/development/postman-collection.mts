@@ -301,7 +301,7 @@ const collection = {
 const environment = {
   name: 'UniversalPOS local',
   values: [
-    { key: 'baseUrl', value: 'http://127.0.0.1:8080', enabled: true },
+    { key: 'baseUrl', value: 'http://127.0.0.1:8081', enabled: true },
     { key: 'platformEmail', value: '', enabled: true },
     { key: 'platformPassword', value: '', type: 'secret', enabled: true },
     { key: 'restaurantEmail', value: '', enabled: true },

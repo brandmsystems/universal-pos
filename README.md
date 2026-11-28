@@ -104,17 +104,17 @@ a collision that *half* works is worse than one that fails to start.
 
 | Service | Port | Why that port |
 |---|---|---|
-| Postgres | **5433** | 5432 is always taken; the app talks to the pooler anyway |
-| PgBouncer (transaction mode) | **6432** | what the application connects through |
-| Redis | **6380** | 6379 is always taken |
-| API | 8080 | `/healthz` is public and unaudited, which is why it can be a health check |
-| POS web | 127.0.0.1:**9180** | bound to the specific address on purpose — see below |
+| Postgres | **5443** | 5432 is always taken; the app talks to the pooler anyway |
+| PgBouncer (transaction mode) | **6442** | what the application connects through |
+| Redis | **6381** | 6379 is always taken |
+| API | 8081 | `/healthz` is public and unaudited, which is why it can be a health check |
+| POS web | 127.0.0.1:**9181** | bound to the specific address on purpose — see below |
 
 Two more services exist under Docker Compose profiles and do **not** start with
 `stack:up`:
 
 ```bash
-docker compose --profile probe up -d pgbouncer-statement    # port 6433
+docker compose --profile probe up -d pgbouncer-statement    # port 6443
 docker compose --profile scheduler up -d scheduler          # cron jobs
 ```
 
@@ -128,7 +128,7 @@ The `scheduler` profile is off during tests on purpose — a background drain
 competing with a test's own drain is a source of flakiness nobody would enjoy
 diagnosing.
 
-### Why the POS binds to `127.0.0.1:9180` and not `0.0.0.0`
+### Why the POS binds to `127.0.0.1:9181` and not `0.0.0.0`
 
 On Windows, a socket bound to the specific address `127.0.0.1:<port>` takes
 precedence over one bound to `0.0.0.0:<port>`. If another project's dev server is
@@ -193,8 +193,8 @@ leans hard on `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes` and
 
 ### Do not run the Docker `api` service and `pnpm dev:api` at the same time
 
-Compose publishes the api container on `0.0.0.0:8080` **and** `[::]:8080`.
-Windows lets `pnpm dev:api` bind `127.0.0.1:8080` on top of that rather than
+Compose publishes the api container on `0.0.0.0:8081` **and** `[::]:8081`.
+Windows lets `pnpm dev:api` bind `127.0.0.1:8081` on top of that rather than
 refusing it, so both run, both report healthy, and **which one answers depends on
 how the client spells the host** — `localhost` resolves to `::1` first and
 reaches the container; `127.0.0.1` reaches the dev server.
@@ -202,7 +202,7 @@ reaches the container; `127.0.0.1` reaches the dev server.
 That cost real time once already: the dev proxy was reaching a container built
 from an older image, so a route that existed in the source fell through to a
 parametric one and refused with a reason about tenants. A `curl` to
-`127.0.0.1:8080` returned a token on the same port at the same moment.
+`127.0.0.1:8081` returned a token on the same port at the same moment.
 
 The dev proxy is pinned to `127.0.0.1` so this cannot recur through the browser.
 Before running `pnpm dev:api`, stop the container anyway:

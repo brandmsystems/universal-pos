@@ -10,10 +10,10 @@ services:
       TZ: UTC
       PGTZ: UTC
     ports:
-      # 5433, not 5432: the default port is routinely taken by another project's
+      # 5443, not 5432: the default port is routinely taken by another project's
       # stack, and the app talks to the POOLER anyway. A direct connection here
       # is for psql and the migration runner, not for the application.
-      - "5433:5432"
+      - "5443:5432"
     command:
       - postgres
       - -c
@@ -58,7 +58,7 @@ services:
       - ./database/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
       - ./database/pgbouncer/transaction.ini:/etc/pgbouncer/transaction.ini:ro
     ports:
-      - "6432:5432"
+      - "6442:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U katkitchen_app"]
       interval: 2s
@@ -83,7 +83,7 @@ services:
       - ./database/pgbouncer/userlist.txt:/etc/pgbouncer/userlist.txt:ro
       - ./database/pgbouncer/statement.ini:/etc/pgbouncer/statement.ini:ro
     ports:
-      - "6433:5432"
+      - "6443:5432"
 
   # The entitlement cache.
   #
@@ -97,9 +97,9 @@ services:
     image: redis:7-alpine
     command: ["redis-server", "--save", "", "--appendonly", "no"]
     ports:
-      # 6380, not 6379: the default is routinely taken by another project's
+      # 6381, not 6379: the default is routinely taken by another project's
       # stack, exactly as 5432 was.
-      - "6380:6379"
+      - "6381:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
@@ -174,7 +174,7 @@ services:
       PORT: "8080"
       TZ: UTC
     ports:
-      - "8080:8080"
+      - "8081:8080"
     healthcheck:
       # /healthz is public and unaudited, which is why it can be a health check
       # at all -- an audited route would write a row every two seconds forever.
@@ -210,7 +210,7 @@ services:
       # localhost connection while Docker still reports its binding as successful.
       # Binding the same way means a collision FAILS TO START instead of quietly
       # serving somebody else's app on our port.
-      - "127.0.0.1:9180:80"
+      - "127.0.0.1:9181:80"
 
 volumes:
   katkitchen_pgdata:

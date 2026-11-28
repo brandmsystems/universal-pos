@@ -1,3 +1,4 @@
+import { recentActivity } from '../../modules/platform/activity.js';
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { assertSubscriptionInBook } from '../../modules/platform/salesScope.js';
@@ -213,6 +214,9 @@ export function platformHandlers(
 ): Record<string, Handler> {
   return {
     /* ------------------------------------------------------------ tenants --- */
+
+    recentActivity: async (request, _reply, context) =>
+      recentActivity(context.client, { limit: queryLimit(request) }),
 
     tenants: async (request, _reply, context) =>
       listTenants(context.client, {

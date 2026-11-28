@@ -337,6 +337,8 @@ export function describePlan(document: EntitlementDocument): {
   status: EntitlementDocument['status'];
   entitlements: PlanEntitlements;
   menu: AdminMenu;
+  /** The modules switched on for this business, sorted: what the manager's sidebar follows. */
+  modules: readonly string[];
 } {
   const entitlements = entitlementsFromTerms(document);
   return {
@@ -345,5 +347,6 @@ export function describePlan(document: EntitlementDocument): {
     status: document.status,
     entitlements,
     menu: getAdminMenu(entitlements),
+    modules: Object.entries(document.modules ?? {}).filter(([, on]) => on).map(([key]) => key).sort(),
   };
 }

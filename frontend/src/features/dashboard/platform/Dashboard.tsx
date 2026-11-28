@@ -9,6 +9,10 @@ import { cn } from 'cn';
 import { standardPlans } from '../../../lib/plans.js';
 import { ChartSkeleton, LinesSkeleton } from '@/components/ui/skeleton.js';
 import { StatTileSkeleton } from '../../../components/platform/skeletons.js';
+import { BarList } from '../../../components/common/widgets.js';
+import {
+  ClientsByType, RecentActivity, SubscriptionsByStatus, type ActivityRow, type ClientRow,
+} from './EstateWidgets.js';
 
 /**
  * The one screen the console opens on.
@@ -30,9 +34,7 @@ import { StatTileSkeleton } from '../../../components/platform/skeletons.js';
  * ###########################################################################
  */
 
-interface TenantSummary {
-  readonly tenantId: string;
-  readonly status: string;
+interface TenantSummary extends ClientRow {
   readonly createdAt: string;
 }
 
@@ -98,6 +100,8 @@ export function Dashboard(props: { api: PlatformApi }): ReactElement {
     unknown<readonly InvoiceRow[]>());
   const [dunning, setDunning] = useState<Remote<readonly DunningRow[]>>(
     unknown<readonly DunningRow[]>());
+  const [activity, setActivity] = useState<Remote<readonly ActivityRow[]>>(
+    unknown<readonly ActivityRow[]>());
 
   useEffect(() => {
     void (async () => {
@@ -129,6 +133,13 @@ export function Dashboard(props: { api: PlatformApi }): ReactElement {
         setDunning((current) => failed(error, current));
       }
     })();
+    void (async () => {
+      try {
+        setActivity(known(await props.api.get<readonly ActivityRow[]>('/audit/recent?limit=8')));
+      } catch (error) {
+        setActivity((current) => failed(error, current));
+      }
+    })();
   }, [props.api]);
 
   return (
@@ -136,7 +147,7 @@ export function Dashboard(props: { api: PlatformApi }): ReactElement {
       <div className="flex flex-col gap-1.5">
         <span className="text-xl font-bold tracking-tight sm:text-2xl">Dashboard</span>
         <span className="max-w-[680px] text-sm leading-relaxed text-muted-foreground">
-          The whole estate, at a glance. Every figure here is read from a route
+          Every client, subscription and invoice, at a glance. Every figure here is read from a route
           this console already has — nothing is estimated.
         </span>
       </div>
@@ -165,6 +176,13 @@ export function Dashboard(props: { api: PlatformApi }): ReactElement {
           </span>
           <PlanPopularity plans={plans} />
         </Card>
+      </div>
+
+      {/* ---- who is on the platform, and what just happened --------------- */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        <ClientsByType clients={tenants} />
+        <SubscriptionsByStatus clients={tenants} />
+        <div className="lg:col-span-2 xl:col-span-1"><RecentActivity activity={activity} /></div>
       </div>
 
       {/* ---- recent invoices -------------------------------------------- */}
@@ -217,13 +235,13 @@ function Missing(props: { reason: string }): ReactElement {
 function RestaurantsTile(props: { tenants: Remote<readonly TenantSummary[]> }): ReactElement {
   if (props.tenants.state === 'unknown') {
     return props.tenants.reason === 'never-read'
-      ? <StatTileSkeleton label="Restaurants" /> : <Missing reason={props.tenants.reason} />;
+      ? <StatTileSkeleton label="Clients" /> : <Missing reason={props.tenants.reason} />;
   }
   const rows = props.tenants.value;
   const active = rows.filter((t) => t.status === 'active').length;
   const behind = rows.length - active;
   return (
-    <Tile label="Restaurants"
+    <Tile label="Clients"
       caption={behind === 0 ? 'all active'
         : `${active} active · ${behind} on the ladder`}>
       {rows.length >= 200 ? '200+' : String(rows.length)}
@@ -384,24 +402,7 @@ function PlanPopularity(props: { plans: Remote<readonly PlanRow[]> }): ReactElem
   if (rows.length === 0) {
     return <span className="text-sm text-muted-foreground">No plan has a live subscription.</span>;
   }
-  const max = Math.max(...rows.map((r) => r.liveSubscriptions));
-
-  return (
-    <div className="flex flex-col gap-3">
-      {rows.map((row) => (
-        <div key={row.name} className="flex items-center gap-3">
-          <span className="w-28 shrink-0 truncate text-sm">{row.name}</span>
-          <div className="h-2 grow overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-[color:var(--color-chart-1)]"
-              style={{ width: `${(row.liveSubscriptions / max) * 100}%` }} />
-          </div>
-          <span className="w-10 shrink-0 text-right font-mono text-sm tabular-nums text-muted-foreground">
-            {row.liveSubscriptions}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
+  return <BarList rows={rows.map((row) => ({ label: row.name, value: row.liveSubscriptions }))} />;
 }
 
 function RecentInvoices(props: { invoices: Remote<readonly InvoiceRow[]> }): ReactElement {

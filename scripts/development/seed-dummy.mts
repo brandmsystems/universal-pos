@@ -277,7 +277,7 @@ async function main(): Promise<void> {
 
     console.log('\n' + '-'.repeat(70));
     console.log('  Sales Persons   ', SALES_PERSONS.map((p) => p.email).join(', '), `/ ${SALES_PASSWORD}`);
-    console.log('  Restaurant URL   http://127.0.0.1:9180/<slug>  (admin)');
+    console.log('  Restaurant URL   http://127.0.0.1:9181/<slug>  (admin)');
     console.log('                   /<slug>/kot  /<slug>/kds  /<slug>/billing  (tablets)');
     console.log(`  Password logins  manager@ | adm1@ | mgr1@ <slug>.example / ${STAFF_PASSWORD}`);
     console.log(`  PIN logins       owner OWN1 ${OWNER_PIN}`);

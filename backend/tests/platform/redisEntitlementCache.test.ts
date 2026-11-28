@@ -22,7 +22,7 @@ let tenantId: string, superAdminId: string, planVersionId: string;
 function doc(over: Partial<EntitlementDocument> = {}): EntitlementDocument {
   return {
     tenantId, version: 1, planKey: 'p', planVersion: 1, status: 'active',
-    limits: { branches: 5 }, features: { inventory: true },
+    limits: { branches: 5 }, features: { inventory: true }, modules: {},
     publishedAt: new Date().toISOString(), ...over,
   };
 }
@@ -30,7 +30,7 @@ function doc(over: Partial<EntitlementDocument> = {}): EntitlementDocument {
 beforeAll(async () => {
   owner = ownerClient();
   await owner.connect();
-  redis = createRedis(process.env['REDIS_URL'] ?? 'redis://localhost:6380');
+  redis = createRedis(process.env['REDIS_URL'] ?? 'redis://localhost:6381');
   await redis.connect();
   cache = new RedisEntitlementCache(redis);
 

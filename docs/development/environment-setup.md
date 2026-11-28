@@ -5,7 +5,7 @@ Requirements: Node >= 22, pnpm 9.15.4 (`corepack enable`), Docker Desktop.
 ```
 pnpm install
 cp .env.example .env        # then set JWT_SIGNING_KEY (>= 32 chars) and the DB passwords
-docker compose up -d --wait # Postgres 5433, PgBouncer 6432, Redis 6380, API 8080, web 9180
+docker compose up -d --wait # Postgres 5443, PgBouncer 6442, Redis 6381, API 8081, web 9181
 pnpm db:migrate && pnpm db:seed
 pnpm seed:demo              # a demo business; prints its generated secrets once
 ```

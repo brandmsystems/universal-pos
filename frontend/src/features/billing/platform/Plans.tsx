@@ -18,6 +18,7 @@ import { standardPlans } from '../../../lib/plans.js';
 import { PlanCardsSkeleton } from '../../../components/platform/skeletons.js';
 import { minorFrom, minorFromTyped, typedFromMinor } from '../../../lib/money.js';
 import { Switch } from '@/components/ui/switch.js';
+import { ConfirmDialog } from '../../../components/common/ConfirmDialog.js';
 
 /**
  * The plan catalogue, and what is actually sold on each version.
@@ -70,6 +71,8 @@ export function money(minor: number, currency: string): string {
 export function Plans(props: { api: PlatformApi; canPublish: boolean }): ReactElement {
   const [plans, setPlans] = useState<Remote<readonly Plan[]>>(unknown<readonly Plan[]>());
   const [page, setPage] = useState(1);
+  const [toggling, setToggling] = useState<Plan | null>(null);
+  const [togglingBusy, setTogglingBusy] = useState(false);
   const [publishing, setPublishing] = useState<Plan | null>(null);
   const [flash, setFlash] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
 
@@ -128,6 +131,7 @@ export function Plans(props: { api: PlatformApi; canPublish: boolean }): ReactEl
   // server refuses provisioning on an inactive plan, so this is not cosmetic.
   async function toggle(plan: Plan): Promise<void> {
     const next = plan.status === 'active' ? 'retired' : 'active';
+    setTogglingBusy(true);
     try {
       await props.api.post(`/plans/${plan.planId}/status`, { status: next });
       setFlash({ tone: 'success', text: next === 'active'
@@ -136,6 +140,9 @@ export function Plans(props: { api: PlatformApi; canPublish: boolean }): ReactEl
       await read();
     } catch (error) {
       setFlash({ tone: 'error', text: refusalMessage(error, 'nothing changed') });
+    } finally {
+      setTogglingBusy(false);
+      setToggling(null);
     }
   }
 
@@ -147,6 +154,17 @@ export function Plans(props: { api: PlatformApi; canPublish: boolean }): ReactEl
   return (
     <div className="flex flex-col gap-4">
       <Heading />
+
+      <ConfirmDialog open={toggling !== null} busy={togglingBusy}
+        title={toggling?.status === 'active' ? `Deactivate ${toggling.name}?` : `Activate ${toggling?.name ?? 'this plan'}?`}
+        confirmLabel={toggling?.status === 'active' ? 'Deactivate' : 'Activate'}
+        destructive={toggling?.status === 'active'}
+        onCancel={() => setToggling(null)}
+        onConfirm={() => { if (toggling !== null) void toggle(toggling); }}>
+        {toggling?.status === 'active'
+          ? 'It stops being offered for new clients. Clients already on it keep it. You can activate it again at any time.'
+          : 'It can be offered to new clients again.'}
+      </ConfirmDialog>
 
       {plans.state === 'stale' && (
         <span className="text-xs font-semibold text-status-warn">
@@ -163,7 +181,7 @@ export function Plans(props: { api: PlatformApi; canPublish: boolean }): ReactEl
             {visible.map((plan) => (
               <PlanCard key={plan.planId} plan={plan}
                 onPublish={props.canPublish && plan.status === 'active' ? () => setPublishing(plan) : undefined}
-                onToggle={props.canPublish ? () => { void toggle(plan); } : undefined} />
+                onToggle={props.canPublish ? () => setToggling(plan) : undefined} />
             ))}
           </div>
           <Pagination page={current} total={plans.value.length} pageSize={PAGE_SIZE}

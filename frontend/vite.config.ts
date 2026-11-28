@@ -76,8 +76,8 @@ export default defineConfig({
       // 127.0.0.1 AND NOT `localhost`, WHICH IS NOT THE SAME ADDRESS.
       //
       // `localhost` resolves to ::1 before 127.0.0.1 on Windows. Docker
-      // Compose publishes the api service on BOTH 0.0.0.0:8080 and [::]:8080,
-      // and a `pnpm dev:api` started alongside it binds 127.0.0.1:8080
+      // Compose publishes the api service on BOTH 0.0.0.0:8081 and [::]:8081,
+      // and a `pnpm dev:api` started alongside it binds 127.0.0.1:8081
       // successfully -- Windows permits the specific bind over the wildcard
       // one rather than refusing it.
       //
@@ -93,7 +93,7 @@ export default defineConfig({
       // serves the wrong app, this one serves the wrong VERSION of the right
       // app, which is far harder to see.
       // ####################################################################
-      '/api': { target: process.env.API_ORIGIN ?? 'http://127.0.0.1:8080', changeOrigin: true },
+      '/api': { target: process.env.API_ORIGIN ?? 'http://127.0.0.1:8081', changeOrigin: true },
     },
   },
   /**
