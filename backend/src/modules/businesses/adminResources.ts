@@ -2,7 +2,7 @@ import {
   BranchRepository, AppUserRepository, RoleRepository, MenuItemRepository,
   DeviceRepository, KitchenStationRepository, PrinterRepository,
   TaxClassRepository, FloorTypeRepository, FloorRepository, DiningTableRepository,
-  MenuCategoryRepository,
+  BrandRepository, MenuCategoryRepository,
 } from '../../database/repositories.js';
 import type { BaseRepository, Value } from '../../database/baseRepository.js';
 
@@ -312,7 +312,8 @@ export const ADMIN_RESOURCES: Readonly<Record<string, AdminResource>> = {
     // does not have is the same failure this whole file exists to prevent, made
     // by the file itself.
     columns: ['id', 'key', 'name', 'description', 'barcode', 'category_id', 'kind', 'price_minor',
-              'prep_minutes', 'tax_class_id', 'station_code', 'status', 'archived_at'],
+              'prep_minutes', 'tax_class_id', 'station_code', 'status', 'archived_at',
+              'sku', 'brand_id', 'purchase_price_minor', 'reorder_level', 'track_stock'],
     branchColumn: null,
     // Empty: create and edit are purpose-built, so the generic layer offers no
     // field list for either -- the setup screen's item form is the only writer.
@@ -428,6 +429,20 @@ export const ADMIN_RESOURCES: Readonly<Record<string, AdminResource>> = {
     ],
     hardDelete: false,
     orderBy: 'identifier',
+    hideStates: ['archived'],
+  },
+
+  brands: {
+    repository: () => new BrandRepository(),
+    columns: ['id', 'name', 'status'],
+    branchColumn: null,
+    creatable: ['name'],
+    editable: ['name'],
+    createdBy: null,
+    purposeBuilt: [],
+    archivedBy: [{ column: 'status', value: 'archived' }],
+    hardDelete: false,
+    orderBy: 'name',
     hideStates: ['archived'],
   },
 

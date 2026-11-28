@@ -5,6 +5,7 @@ import {
   editMenuItem, listAddOns, listAtBranch, listKitchens, menuItemDetail, setupProgress,
 } from '../../modules/businesses/setup.js';
 import { AdminBranchConflictError } from './admin.js';
+import { inventoryHandlers } from './inventory.js';
 import { importSetup } from '../../modules/businesses/setupImport.js';
 import { hasFeature } from '../../modules/platform/entitlements.js';
 import { taxClassSplits } from '../../modules/tax/taxSplits.js';
@@ -53,6 +54,7 @@ function branch(request: FastifyRequest): string | null {
 
 export function setupHandlers(): Record<string, Handler> {
   return {
+    ...inventoryHandlers(),
     // The print agent: listed, issued and revoked by a manager; polled by the agent.
     printAgentList: async (request, _reply, context) => listPrintAgents(context, branch(request)),
     printAgentIssue: async (request, _reply, context) => issuePrintAgent(context, {

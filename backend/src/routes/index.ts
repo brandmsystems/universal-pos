@@ -74,6 +74,25 @@ export const adminRoutes = (handlers: Record<string, Handler> = {}): readonly Ro
       permission: { plane: 'tenant', key: 'menu.item.edit' },
       audit: { action: 'menu_item.listing.changed', target: 'menu_item', targetId: (r) => String((r.params as Record<string, unknown>)['id']) },
       handler: h('menuItemListing') },
+    // Stock of sold items (module `inventory`), branch-wise. Reads need inventory.view; a signed
+    // correction and tracking need inventory.adjust; a write-off needs inventory.waste (a different
+    // key on purpose -- no role holds both, see authz/separation.ts).
+    { method: 'GET', url: '/admin/stock', plane: 'tenant', plan: { module: 'inventory' },
+      permission: { plane: 'tenant', key: 'inventory.view' }, audit: 'none', handler: h('stockLevels') },
+    { method: 'GET', url: '/admin/stock/movements', plane: 'tenant', plan: { module: 'inventory' },
+      permission: { plane: 'tenant', key: 'inventory.view' }, audit: 'none', handler: h('stockMovements') },
+    { method: 'GET', url: '/admin/stock/reasons', plane: 'tenant', plan: { module: 'inventory' },
+      permission: { plane: 'tenant', key: 'inventory.view' }, audit: 'none', handler: h('stockReasons') },
+    { method: 'POST', url: '/admin/stock/:id/track', plane: 'tenant', plan: { module: 'inventory' },
+      permission: { plane: 'tenant', key: 'inventory.adjust' },
+      audit: { action: 'stock.tracking.enabled', target: 'menu_item', targetId: (r) => String((r.params as Record<string, unknown>)['id']) }, handler: h('stockTrack') },
+    { method: 'POST', url: '/admin/stock/:id/adjust', plane: 'tenant', plan: { module: 'inventory' },
+      permission: { plane: 'tenant', key: 'inventory.adjust' },
+      audit: { action: 'stock.adjusted', target: 'menu_item', targetId: (r) => String((r.params as Record<string, unknown>)['id']) }, handler: h('stockAdjust') },
+    { method: 'POST', url: '/admin/stock/:id/waste', plane: 'tenant', plan: { module: 'inventory' },
+      permission: { plane: 'tenant', key: 'inventory.waste' },
+      audit: { action: 'stock.wasted', target: 'menu_item', targetId: (r) => String((r.params as Record<string, unknown>)['id']) }, handler: h('stockWaste') },
+    ...crud('brands', { view: 'menu.view', create: 'menu.category.edit', edit: 'menu.category.edit', archive: 'menu.category.edit' }, 'brand'),
     ...crud('menu/categories', { view: 'menu.view', create: 'menu.category.edit', edit: 'menu.category.edit', archive: 'menu.category.edit' }, 'menu_category'),
     // Add-ons: a group ("Extras") with its options ("Cheese +30"), written together.
     { method: 'GET', url: '/admin/addons', plane: 'tenant',

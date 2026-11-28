@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { TenantContext } from '../../database/tenantContext.js';
 import { assertTakesOrderChanges } from './session.js';
+import { returnVoidedStock } from '../inventory/stock.js';
 
 /**
  * Void, comp and discount.
@@ -179,12 +180,18 @@ export async function voidLine(
   }
 
   const unitPrice = Number(target.unit_price_minor);
-  return insertAdjustment(context, {
+  const voidId = await insertAdjustment(context, {
     target, kind: 'void',
     quantity: -request.quantity,
     lineTotalMinor: -(unitPrice * request.quantity),
     reasonId: request.reasonId, note: request.note ?? null, actorUserId,
   });
+  // A line that was already billed has already left stock; what is taken off goes back.
+  await returnVoidedStock(context, {
+    voidLineId: voidId, orderLineId: request.lineId, branchId: target.branch_id,
+    quantity: request.quantity, actorUserId,
+  });
+  return voidId;
 }
 
 /**

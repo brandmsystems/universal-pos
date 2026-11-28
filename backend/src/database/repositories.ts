@@ -184,6 +184,9 @@ export class StationCodeRepository extends BaseRepository<Record<string, unknown
 export class TaxClassRepository extends BaseRepository<Record<string, unknown>> {
   protected readonly table = 'app.tax_class';
 }
+export class BrandRepository extends BaseRepository<Record<string, unknown>> {
+  protected readonly table = 'app.brand';
+}
 export class MenuCategoryRepository extends BaseRepository<Record<string, unknown>> {
   protected readonly table = 'app.menu_category';
 }

@@ -454,6 +454,11 @@ export interface MenuItemDetail {
   readonly addOnGroupIds: readonly string[];
   readonly components: readonly { itemId: string; name: string; quantity: number }[];
   readonly listedAt: readonly string[];
+  readonly sku: string | null;
+  readonly brandId: string | null;
+  readonly purchasePriceMinor: number | null;
+  readonly reorderLevel: number | null;
+  readonly trackStock: boolean;
 }
 
 export async function menuItemDetail(context: TenantContext, id: string): Promise<MenuItemDetail> {
@@ -462,10 +467,13 @@ export async function menuItemDetail(context: TenantContext, id: string): Promis
     category_id: string | null; kind: 'single' | 'combo' | 'product'; station_code: string | null;
     kitchen_kind: 'food' | 'beverage' | null; price_minor: string; prep_minutes: number | null;
     tax_class_id: string; add_ons: string[] | null;
+    sku: string | null; brand_id: string | null; purchase_price_minor: string | null; reorder_level: string | null;
+    track_stock: boolean;
     components: { itemId: string; name: string; quantity: number }[] | null; listed_at: string[] | null;
   }>(
     `SELECT mi.id, mi.key, mi.name, mi.description, mi.barcode, mi.category_id, mi.kind, mi.station_code,
             sc.kind AS kitchen_kind, mi.price_minor::text, mi.prep_minutes, mi.tax_class_id,
+            mi.sku, mi.brand_id, mi.purchase_price_minor::text, mi.reorder_level::text, mi.track_stock,
             (SELECT array_agg(g.modifier_group_id ORDER BY g.display_order)
                FROM app.menu_item_modifier_group g WHERE g.tenant_id = mi.tenant_id AND g.menu_item_id = mi.id) AS add_ons,
             (SELECT json_agg(json_build_object('itemId', c.component_item_id, 'name', ci.name, 'quantity', c.quantity)
@@ -486,6 +494,9 @@ export async function menuItemDetail(context: TenantContext, id: string): Promis
     categoryId: row.category_id, kind: row.kind, kitchenCode: row.station_code, kitchenKind: row.kitchen_kind,
     priceMinor: Number(row.price_minor), prepMinutes: row.prep_minutes, taxClassId: row.tax_class_id,
     addOnGroupIds: row.add_ons ?? [], components: row.components ?? [], listedAt: row.listed_at ?? [],
+    sku: row.sku, brandId: row.brand_id,
+    purchasePriceMinor: row.purchase_price_minor === null ? null : Number(row.purchase_price_minor),
+    reorderLevel: row.reorder_level === null ? null : Number(row.reorder_level), trackStock: row.track_stock,
   };
 }
 
@@ -493,6 +504,25 @@ interface ItemInput {
   name?: unknown; description?: unknown; barcode?: unknown; categoryId?: unknown; kind?: unknown;
   kitchenCode?: unknown; priceMinor?: unknown; prepMinutes?: unknown; taxClassId?: unknown;
   addOnGroupIds?: unknown; components?: unknown;
+  sku?: unknown; brandId?: unknown; purchasePriceMinor?: unknown; reorderLevel?: unknown;
+}
+
+/** The inventory fields shared by every kind of item. A blank clears the value; absent leaves it. */
+async function inventoryFields(context: TenantContext, input: ItemInput): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  if (input.sku !== undefined) out['sku'] = text(input.sku, 'SKU', { required: false, max: 64 });
+  if (input.brandId !== undefined) {
+    const brandId = uuid(input.brandId, 'brand', false);
+    if (brandId !== null) {
+      const active = await context.client.query(
+        `SELECT 1 FROM app.brand WHERE tenant_id = $1 AND id = $2 AND status = 'active'`, [context.tenantId, brandId]);
+      if ((active.rowCount ?? 0) === 0) throw new SetupInvalidError('the brand chosen does not exist.');
+    }
+    out['brand_id'] = brandId;
+  }
+  if (input.purchasePriceMinor !== undefined) out['purchase_price_minor'] = wholeNumber(input.purchasePriceMinor, 'purchase price', { min: 0, max: 100_000_000, required: false });
+  if (input.reorderLevel !== undefined) out['reorder_level'] = wholeNumber(input.reorderLevel, 'reorder level', { min: 0, max: 1_000_000, required: false });
+  return out;
 }
 
 async function writeAddOns(context: TenantContext, itemId: string, value: unknown): Promise<void> {
@@ -593,6 +623,13 @@ export async function createMenuItem(
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [id, context.tenantId, await freeKey(context, 'app.menu_item', 'key', name), name, description, barcode, kind,
      categoryId, taxClassId, kitchenCode, priceMinor, prepMinutes]);
+  const extra = await inventoryFields(context, input);
+  if (Object.keys(extra).length > 0) {
+    const columns = Object.keys(extra);
+    await context.client.query(
+      `UPDATE app.menu_item SET ${columns.map((c, i) => `${c} = $${i + 3}`).join(', ')} WHERE tenant_id = $1 AND id = $2`,
+      [context.tenantId, id, ...columns.map((c) => extra[c])]);
+  }
   await writeAddOns(context, id, input.addOnGroupIds ?? []);
   if (kind === 'combo') await writeComponents(context, id, input.components);
   const listing = await listAtBranch(context, { itemId: id, branchId, listed: true });
@@ -622,6 +659,7 @@ export async function editMenuItem(
   if (input.priceMinor !== undefined) set('price_minor', wholeNumber(input.priceMinor, 'price', { min: 0, max: 100_000_000, required: true }));
   if (input.prepMinutes !== undefined) set('prep_minutes', wholeNumber(input.prepMinutes, 'preparation time', { min: 1, max: 240, required: false }));
   if (input.taxClassId !== undefined) set('tax_class_id', uuid(input.taxClassId, 'tax class', true));
+  for (const [column, value] of Object.entries(await inventoryFields(context, input))) set(column, value);
   if (input.kitchenCode !== undefined && item.kind === 'single') {
     const code = await kitchenCodeOf(context, input.kitchenCode);
     if (code === null) throw new SetupInvalidError('kitchen is required for a single dish.');

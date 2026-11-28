@@ -725,6 +725,14 @@ export const ERROR_CONTRACT: Readonly<Record<string, Mapping>> = {
     status: 409, retryable: false,
     clientAction: 'the business has taken orders, so its type is fixed; a different kind of business is a new tenant',
   },
+  stock_item_unknown: {
+    status: 404, retryable: false,
+    clientAction: 'the item is not in this business or is archived; refresh the list',
+  },
+  stock_not_tracked: {
+    status: 409, retryable: false,
+    clientAction: 'switch stock tracking on for this item first',
+  },
   module_disabled: {
     status: 402, retryable: false,
     clientAction: 'this business has not switched that module on; the Super Admin enables it, retrying will not help',

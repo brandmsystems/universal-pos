@@ -9,6 +9,7 @@ import {
 import type { BillRounding, JurisdictionDefinition, TaxAccount } from '../tax/jurisdictions.js';
 import type { StoredTaxHead } from '../tax/taxHeads.js';
 import { assertInBilling } from '../orders/session.js';
+import { deductSoldLines } from '../inventory/stock.js';
 import { BillEditDaySubmittedError, dayState, lockDay } from './dayEnd.js';
 
 /**
@@ -488,6 +489,12 @@ export async function generateBill(
       ],
     );
   }
+
+  // Tracked items leave stock the first time a bill takes them (once per order line).
+  await deductSoldLines(context, {
+    branchId: request.branchId, orderLineIds: selected.map((l) => l.id),
+    actorUserId: request.generatedByUserId,
+  });
 
   return {
     billId, billNo, subtotalMinor: subtotal, taxMinor: tax,
