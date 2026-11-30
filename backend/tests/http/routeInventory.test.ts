@@ -112,7 +112,9 @@ import { ERROR_CONTRACT, toErrorResponse } from '../../src/utils/errors/errors.j
 // 186 -> 187: GET /api/public/restaurants/:tenantSlug/manifest -- the installable
 // POS app's manifest, public like the lookup.
 // 187 -> 188: GET /audit/recent -- the Super Admin dashboard's recent activity.
-const EXPECTED_ROUTE_COUNT = 188;
+// 188 -> 198: stock of sold items (0092) -- GET /admin/stock, /stock/movements, /stock/reasons and
+// POST /admin/stock/:id/track|adjust|waste (6), and the brands admin CRUD (4).
+const EXPECTED_ROUTE_COUNT = 200;
 
 const pool = { } as pg.Pool;
 const noop: RouteDefinition['handler'] = async () => ({ ok: true });

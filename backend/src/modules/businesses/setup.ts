@@ -626,8 +626,9 @@ export async function createMenuItem(
   const extra = await inventoryFields(context, input);
   if (Object.keys(extra).length > 0) {
     const columns = Object.keys(extra);
+    const assignments = columns.map((c, i) => `${c} = $${i + 3}`).join(', ');
     await context.client.query(
-      `UPDATE app.menu_item SET ${columns.map((c, i) => `${c} = $${i + 3}`).join(', ')} WHERE tenant_id = $1 AND id = $2`,
+      `UPDATE app.menu_item SET ${assignments} WHERE tenant_id = $1 AND id = $2`,
       [context.tenantId, id, ...columns.map((c) => extra[c])]);
   }
   await writeAddOns(context, id, input.addOnGroupIds ?? []);

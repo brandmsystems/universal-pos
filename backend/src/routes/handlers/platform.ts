@@ -1,4 +1,6 @@
 import { recentActivity } from '../../modules/platform/activity.js';
+import { listAuditLog } from '../../modules/platform/auditLog.js';
+import { platformOverview } from '../../modules/platform/analytics.js';
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { assertSubscriptionInBook } from '../../modules/platform/salesScope.js';
@@ -217,6 +219,22 @@ export function platformHandlers(
 
     recentActivity: async (request, _reply, context) =>
       recentActivity(context.client, { limit: queryLimit(request) }),
+
+    // The Super Admin's analytics: counts and billing totals from control-plane tables only.
+    analyticsOverview: async (request, _reply, context) =>
+      platformOverview(context.client, {
+        from: queryString(request, 'from'), to: queryString(request, 'to'),
+        businessType: queryString(request, 'businessType'), status: queryString(request, 'status'),
+        planKey: queryString(request, 'plan'),
+      }),
+
+    // The Audit Logs page: filtered, keyset-paged, never the before/after images (modules/platform/auditLog.ts).
+    auditLog: async (request, _reply, context) =>
+      listAuditLog(context.client, {
+        from: queryString(request, 'from'), to: queryString(request, 'to'), actor: queryString(request, 'actor'),
+        action: queryString(request, 'action'), targetType: queryString(request, 'targetType'),
+        tenantId: queryString(request, 'tenant'), cursor: queryString(request, 'cursor'), limit: queryLimit(request),
+      }),
 
     tenants: async (request, _reply, context) =>
       listTenants(context.client, {

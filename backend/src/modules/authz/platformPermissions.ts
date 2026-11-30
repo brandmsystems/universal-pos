@@ -76,6 +76,9 @@ export const PLATFORM_PERMISSIONS = [
   // ----------------------------------------------------------------- audit
   { key: 'platform.audit.view', module: 'audit', name: 'View the platform audit log', description: 'Read control-plane audit history.' },
 
+  // ------------------------------------------------------------- analytics
+  { key: 'platform.analytics.view', module: 'analytics', name: 'View platform analytics', description: 'Read estate-wide counts and billing totals from the control plane’s own tables. Never tenant orders, bills or customers.' },
+
   // -------------------------------------------------------------- metering
   { key: 'platform.usage.view', module: 'usage', name: 'View usage aggregates', description: 'Read daily rollups. Aggregates only: never individual orders or customers.' },
 

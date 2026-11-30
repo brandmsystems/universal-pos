@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { createStore } from '../src/services/storage.js';
 import { createApi } from '../src/services/api.js';
 import { SetupStep, type SetupStepId } from '../src/features/settings/admin/setup/Setup.js';
+import { KitchensStep } from '../src/business-modules/restaurant/admin/KitchensStep.js';
 
 /**
  * Basic has no tables, and the server refuses its floor lists with 402. The
@@ -33,7 +34,7 @@ async function open(step: SetupStepId): Promise<void> {
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(<SetupStep api={createApi(createStore())} step={step} branchId="b1" onChanged={() => undefined} />);
+    root!.render(<SetupStep api={createApi(createStore())} step={step} branchId="b1" onChanged={() => undefined} kitchensStep={KitchensStep} />);
   });
   for (let i = 0; i < 5; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
 }

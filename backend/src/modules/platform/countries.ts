@@ -259,7 +259,7 @@ export const CONVERTED_MONEY_COLUMNS: readonly {
   rows?: string;
 }[] = [
   { table: 'branch_menu_price', columns: ['price_minor'] },
-  { table: 'menu_item', columns: ['price_minor'] },
+  { table: 'menu_item', columns: ['price_minor', 'purchase_price_minor'] },
   { table: 'modifier_option', columns: ['price_delta_minor'] },
   { table: 'combo_choice_option', columns: ['price_delta_minor'] },
   { table: 'branch', columns: ['parcel_charge_max_minor', 'parcel_charge_default_minor'] },

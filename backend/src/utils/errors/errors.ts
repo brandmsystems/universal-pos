@@ -737,6 +737,14 @@ export const ERROR_CONTRACT: Readonly<Record<string, Mapping>> = {
     status: 402, retryable: false,
     clientAction: 'this business has not switched that module on; the Super Admin enables it, retrying will not help',
   },
+  analytics_filter_invalid: {
+    status: 400, retryable: false,
+    clientAction: 'fix the date range (at most 36 months), business type, status or plan filter',
+  },
+  audit_filter_invalid: {
+    status: 400, retryable: false,
+    clientAction: 'fix the date, tenant or cursor filter; a cursor this endpoint did not issue is never retried',
+  },
   tenant_modules_invalid: {
     status: 400, retryable: false,
     clientAction: 'send known module keys, always including pos',

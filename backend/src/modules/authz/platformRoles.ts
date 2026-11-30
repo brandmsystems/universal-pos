@@ -63,6 +63,7 @@ export const PLATFORM_ROLES = [
       ...READ_ONLY,
       'platform.tenant.edit',
       'platform.audit.view',
+      'platform.analytics.view',
       'platform.impersonation.start',
       'platform.impersonation.revoke',
       'platform.entitlement.republish',
@@ -86,13 +87,15 @@ export const PLATFORM_ROLES = [
       'platform.plan.version',
       'platform.plan.retire',
       'platform.audit.view',
+      'platform.analytics.view',
     ],
   },
   {
     key: 'read_only',
     name: 'Read Only',
     description: 'Sees the control plane and changes nothing.',
-    permissions: READ_ONLY,
+    // Estate-wide aggregates: every estate role, never the Salesperson (who sees only their own book).
+    permissions: [...READ_ONLY, 'platform.analytics.view'],
   },
 ] as const satisfies readonly PlatformRoleDefinition[];
 

@@ -368,3 +368,128 @@ describe('the dashboards read what the API says', () => {
     }
   });
 });
+
+/* ---------------------------------------------------- Phase 2 slice A: Audit Logs --- */
+
+describe('GET /api/platform/audit: the Audit Logs page reads the log, filtered and paged', () => {
+  const users = new Map<string, string>();
+  const tokenFor = (role: string): string => {
+    const now = Math.floor(Date.now() / 1000);
+    return signToken({ sub: users.get(role)!, platform_role: role, iat: now, exp: now + 600 }, KEY);
+  };
+  const read = async (query: string, role = 'super_admin') => app.inject({
+    method: 'GET', url: `/api/platform/audit${query}`, headers: { authorization: `Bearer ${tokenFor(role)}` },
+  });
+  interface Page { rows: Array<Record<string, unknown>>; next: string | null }
+  let tenantId: string;
+
+  beforeAll(async () => {
+    for (const role of ['super_admin', 'support', 'billing', 'read_only']) {
+      const roleId = (await db.query<{ id: string }>(`SELECT id FROM platform.platform_role WHERE key = $1`, [role])).rows[0]!.id;
+      const id = randomUUID();
+      await db.query(
+        `INSERT INTO platform.platform_user (id, email, password_hash, full_name, platform_role_id)
+         VALUES ($1, $2, 'argon2id$stub', $3, $4)`, [id, `audit-${role}+${id}@platform.test`, `Audit ${role}`, roleId]);
+      users.set(role, id);
+    }
+    // Three edits of one business (provisioning names no tenant id, so it is not one of them), so there is something to filter and page through.
+    const created = await app.inject({
+      method: 'POST', url: '/api/platform/tenants', headers: { ...platformHeaders(), authorization: `Bearer ${tokenFor('super_admin')}` },
+      payload: {
+        slug: `aud-${randomUUID().slice(0, 8)}`, name: 'Audit Probe', currency: 'INR', timezone: 'Asia/Kolkata',
+        ownerEmail: `aud-${randomUUID()}@o.test`, ownerName: 'Owner', firstBranchName: 'Main',
+        planVersionId: proVersion, taxJurisdiction: 'IN',
+      },
+    });
+    expect(created.statusCode, created.body).toBe(200);
+    tenantId = (created.json() as { tenantId: string }).tenantId;
+    for (const name of ['Audit Probe', 'Audit Probe Two', 'Audit Probe Three']) {
+      const edit = await app.inject({
+        method: 'PATCH', url: `/api/platform/tenants/${tenantId}`,
+        headers: { ...platformHeaders(), authorization: `Bearer ${tokenFor('super_admin')}` }, payload: { name },
+      });
+      expect(edit.statusCode, edit.body).toBe(200);
+    }
+  });
+
+  it('returns rows newest first with exactly the documented fields, and never a before/after image', async () => {
+    const response = await read('?limit=20');
+    expect(response.statusCode, response.body).toBe(200);
+    const page = response.json() as Page;
+    expect(page.rows.length).toBeGreaterThanOrEqual(3);
+    for (const row of page.rows) {
+      expect(Object.keys(row).sort()).toEqual(
+        ['action', 'actorEmail', 'actorRole', 'changedFields', 'id', 'ip', 'occurredAt', 'requestId', 'targetId', 'targetType', 'tenantId', 'tenantName']);
+      expect(Array.isArray(row['changedFields'])).toBe(true);
+    }
+    const stamps = page.rows.map((row) => String(row['occurredAt']));
+    expect(stamps, 'newest first').toEqual([...stamps].sort().reverse());
+    const edited = page.rows.find((row) => row['action'] === 'tenant.edited')!;
+    expect((edited['changedFields'] as string[]).length, 'an edit names the fields it wrote').toBeGreaterThan(0);
+    expect(JSON.stringify(page)).not.toMatch(/"(before|after)"/);
+  });
+
+  it('filters by tenant, action, actor and date, and each filter actually narrows', async () => {
+    const byTenant = (await read(`?tenant=${tenantId}&limit=200`).then((r) => r.json())) as Page;
+    expect(byTenant.rows.length).toBeGreaterThanOrEqual(3);
+    expect(byTenant.rows.every((row) => row['tenantId'] === tenantId)).toBe(true);
+
+    const byAction = (await read(`?tenant=${tenantId}&action=tenant.edited`).then((r) => r.json())) as Page;
+    expect(byAction.rows.length).toBe(3);
+    expect(byAction.rows.every((row) => row['action'] === 'tenant.edited')).toBe(true);
+
+    const byActor = (await read(`?tenant=${tenantId}&actor=AUDIT-SUPER_ADMIN`).then((r) => r.json())) as Page;
+    expect(byActor.rows.length, 'case-insensitive part of the actor email').toBeGreaterThanOrEqual(3);
+    const none = (await read(`?tenant=${tenantId}&actor=nobody-has-this-email`).then((r) => r.json())) as Page;
+    expect(none.rows).toEqual([]);
+
+    const future = (await read(`?from=${encodeURIComponent(new Date(Date.now() + 86_400_000).toISOString())}`).then((r) => r.json())) as Page;
+    expect(future.rows).toEqual([]);
+    const past = (await read(`?to=${encodeURIComponent(new Date(Date.now() - 365 * 86_400_000).toISOString())}&tenant=${tenantId}`).then((r) => r.json())) as Page;
+    expect(past.rows).toEqual([]);
+  });
+
+  it('treats % and _ in a search as literal characters, not wildcards', async () => {
+    const percent = (await read('?actor=%25&limit=200').then((r) => r.json())) as Page;
+    expect(percent.rows, 'no email contains a literal %').toEqual([]);
+    const underscore = (await read('?action=tenant_edited&limit=200').then((r) => r.json())) as Page;
+    expect(underscore.rows, '_ must not match the dot in tenant.edited').toEqual([]);
+  });
+
+  it('pages by cursor without skipping or repeating a row', async () => {
+    const whole = (await read(`?tenant=${tenantId}&limit=200`).then((r) => r.json())) as Page;
+    expect(whole.next).toBeNull();
+    const first = (await read(`?tenant=${tenantId}&limit=2`).then((r) => r.json())) as Page;
+    expect(first.rows).toHaveLength(2);
+    expect(first.next, 'more rows remain').not.toBeNull();
+    const second = (await read(`?tenant=${tenantId}&limit=2&cursor=${encodeURIComponent(first.next!)}`).then((r) => r.json())) as Page;
+    const seen = [...first.rows, ...second.rows].map((row) => row['id']);
+    expect(seen).toEqual(whole.rows.slice(0, seen.length).map((row) => row['id']));
+    expect(new Set(seen).size, 'no repeats').toBe(seen.length);
+  });
+
+  it('refuses a malformed date, tenant or cursor with the named 400', async () => {
+    for (const query of ['?from=not-a-date', '?to=31-31-2031x', '?tenant=not-a-uuid', '?cursor=garbage']) {
+      const response = await read(query);
+      expect(response.statusCode, `${query}: ${response.body}`).toBe(400);
+      expect(response.body, query).toContain('audit_filter_invalid');
+    }
+  });
+
+  it('is open to the roles that hold platform.audit.view and closed to the rest', async () => {
+    const holders = await db.query<{ key: string }>(
+      `SELECT r.key FROM platform.platform_role r
+         JOIN platform.platform_role_permission rp ON rp.platform_role_id = r.id
+        WHERE rp.permission_key = 'platform.audit.view' ORDER BY r.key`);
+    expect(holders.rows.map((r) => r.key), 'the roles the matrix gives it to').toEqual(['billing', 'super_admin', 'support']);
+    for (const role of ['super_admin', 'support', 'billing']) expect((await read('?limit=1', role)).statusCode, role).toBe(200);
+    expect((await read('?limit=1', 'read_only')).statusCode, 'read_only').toBe(403);
+    const sales = await app.inject({ method: 'GET', url: '/api/platform/audit', headers: { authorization: `Bearer ${repToken()}` } });
+    expect(sales.statusCode, 'sales').toBe(403);
+    const { made } = await createTenant({});
+    const tenant = await app.inject({ method: 'GET', url: '/api/platform/audit', headers: { authorization: `Bearer ${made!.token}` } });
+    expect([401, 403], 'a tenant token never reads the control plane').toContain(tenant.statusCode);
+    const anonymous = await app.inject({ method: 'GET', url: '/api/platform/audit' });
+    expect(anonymous.statusCode).toBe(401);
+  });
+});

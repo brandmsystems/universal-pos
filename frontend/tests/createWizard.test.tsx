@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { defaultModulesFor } from '@universalpos/shared';
-import { NewRestaurantModal } from '../src/features/restaurants/platform/NewRestaurantModal.js';
+import { NewRestaurantModal } from '../src/features/tenants/platform/NewRestaurantModal.js';
 import type { PlatformApi } from '../src/services/platformApi.js';
 
 /**

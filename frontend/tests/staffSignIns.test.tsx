@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { TenantStaff } from '../src/features/restaurants/platform/TenantStaff.js';
+import { TenantStaff } from '../src/features/tenants/platform/TenantStaff.js';
 import type { PlatformApi } from '../src/services/platformApi.js';
 
 /**

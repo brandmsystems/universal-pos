@@ -281,6 +281,12 @@ export const platformRoutes = (handlers: Record<string, Handler> = {}): readonly
     // The Super Admin dashboard's recent-activity feed: a narrow projection of the audit log.
     { method: 'GET', url: '/audit/recent', plane: 'platform',
       permission: { plane: 'platform', key: 'platform.audit.view' }, audit: 'none', handler: h('recentActivity') },
+    // Estate analytics for the Super Admin dashboard and reports: control-plane tables only.
+    { method: 'GET', url: '/analytics/overview', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.analytics.view' }, audit: 'none', handler: h('analyticsOverview') },
+    // The Audit Logs page: the same log, filtered and paged; no before/after images.
+    { method: 'GET', url: '/audit', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.audit.view' }, audit: 'none', handler: h('auditLog') },
     { method: 'POST', url: '/tenants', plane: 'platform',
       // The ONE control-plane route that needs the owner role: provisioning
       // writes app.branch, app.app_user, app.role and app.membership with no
@@ -631,7 +637,7 @@ export const KEYS_WITHOUT_ROUTES: readonly string[] = [
   'customer.view', 'customer.create', 'customer.edit', 'customer.pii.view',
   'customer.pii.export', 'customer.erase', 'customer.consent.record',
   'loyalty.redeem', 'loyalty.adjust', 'loyalty.program.edit',
-  'inventory.view', 'inventory.waste', 'inventory.adjust',
+  // inventory.view, .waste and .adjust have routes again (stock of sold items, 0092).
   'inventory.count.perform', 'inventory.count.approve',
   'product.view', 'product.create', 'product.edit', 'product.archive',
   'recipe.view', 'recipe.edit',

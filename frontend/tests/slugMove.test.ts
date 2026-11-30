@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createStore, moveRestaurantStorage, scopedStore } from '../src/services/storage.js';
-import { addressMovedTo } from '../src/features/restaurants/admin/RestaurantPage.js';
+import { addressMovedTo } from '../src/features/tenants/admin/RestaurantPage.js';
 
 /**
  * A restaurant renamed by a Super Admin: what this browser keeps under the old

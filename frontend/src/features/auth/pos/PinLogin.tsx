@@ -5,8 +5,8 @@ import {
 } from 'lucide-react';
 import { ApiError, type Api, type DeviceIdentity, type Session } from '../../../services/api.js';
 import { cn } from 'cn';
-import type { PublicRestaurant } from '../../restaurants/admin/RestaurantPage.js';
-import { RestaurantMark } from '../../restaurants/pos/RestaurantGate.js';
+import type { PublicRestaurant } from '../../tenants/admin/RestaurantPage.js';
+import { RestaurantMark } from '../../tenants/pos/RestaurantGate.js';
 
 /**
  * Staff sign-in on the restaurant's till, two screens:

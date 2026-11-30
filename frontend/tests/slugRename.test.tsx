@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { EditRestaurantModal } from '../src/features/restaurants/platform/RestaurantModals.js';
+import { EditRestaurantModal } from '../src/features/tenants/platform/RestaurantModals.js';
 import type { PlatformApi } from '../src/services/platformApi.js';
 import type { TenantSummary } from '../src/types/restaurant.js';
 

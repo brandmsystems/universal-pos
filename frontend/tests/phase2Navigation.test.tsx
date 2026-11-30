@@ -23,7 +23,7 @@ vi.mock('../src/features/settings/admin/Table.js', () => ({
 vi.mock('../src/features/access/admin/pos-kds-access/PosKdsAccessPage.js', () => ({
   PosKdsAccessPage: () => <p data-screen="">Access</p>,
 }));
-vi.mock('../src/features/orders/admin/OpenOrders.js', () => ({ OpenOrders: () => <p data-screen="">Open orders</p> }));
+vi.mock('../src/business-modules/restaurant/admin/OpenOrders.js', () => ({ OpenOrders: () => <p data-screen="">Open orders</p> }));
 vi.mock('../src/features/billing/admin/Bills.js', () => ({ Bills: () => <p data-screen="">Bills</p> }));
 vi.mock('../src/features/billing/admin/PrintedBill.js', () => ({ PrintedBill: () => <p data-screen="">Printed bill</p> }));
 vi.mock('../src/features/auth/admin/SignIn.js', () => ({ SignIn: () => <p data-screen="">Sign in</p> }));

@@ -4,19 +4,21 @@ import { createPlatformApi, type PlatformApi, type PlatformSession } from '../..
 import '../../styles/platform.css';
 import { cn } from 'cn';
 import {
-  BadgeIndianRupee, Globe, LayoutDashboard, Store, Layers, Receipt, Users, LogOut, Menu, X,
+  BadgeIndianRupee, BarChart3, Globe, LayoutDashboard, Store, Layers, Receipt, ScrollText, Users, LogOut, Menu, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button.js';
 import { SignIn } from '../../features/auth/platform/SignIn.js';
 import { Dashboard } from '../../features/dashboard/platform/Dashboard.js';
-import { Restaurants } from '../../features/restaurants/platform/Restaurants.js';
+import { Restaurants } from '../../features/tenants/platform/Restaurants.js';
 import { Plans } from '../../features/billing/platform/Plans.js';
 import { Billing } from '../../features/billing/platform/Billing.js';
+import { AuditLogs } from '../../features/audit/platform/AuditLogs.js';
+import { Analytics } from '../../features/dashboard/platform/Analytics.js';
 import { Staff } from '../../features/users/platform/Staff.js';
 import { SalesPersons } from '../../features/users/platform/SalesPersons.js';
 import { SalesDashboard } from '../../features/dashboard/platform/SalesDashboard.js';
 import { Countries } from '../../features/settings/platform/Countries.js';
-import type { RestaurantPermissions } from '../../features/restaurants/platform/RestaurantManager.js';
+import { RESTRICTED, ROLE_SHAPES, type RoleShape } from '../../lib/platformRoleShapes.js';
 import { ProfileCard, ProfileModal } from '../../features/auth/platform/Profile.js';
 import { useProfile } from '../../hooks/useProfile.js';
 import type { Profile } from '../../types/profile.js';
@@ -51,57 +53,6 @@ import { PLATFORM_ENTRY, superadminPath, superadminSectionFromPath } from '../..
  * layered on top of one.
  * ###########################################################################
  */
-
-/**
- * ###########################################################################
- * WHAT EACH ROLE IS SHOWN. A CLIENT COPY OF `src/modules/authz/platformRoles.ts`, AND
- * IT DECIDES DRAWING ONLY.
- *
- * The client cannot import `src/` (the bundle gate), so the few keys that decide
- * which screens and buttons exist are restated here. Every one of them is
- * enforced again at the server against the token's role, so a drift here draws
- * a button that answers "your role is not allowed" -- it never writes. An
- * unknown role gets the most restricted shape, not the most generous.
- * ###########################################################################
- */
-interface RoleShape {
-  readonly home: 'estate' | 'sales';
-  readonly staff: boolean;
-  readonly billing: boolean;
-  readonly publishPlans: boolean;
-  readonly restaurants: RestaurantPermissions;
-}
-
-const NOTHING: RestaurantPermissions = {
-  create: false, edit: false, toggleStatus: false, changeSubscription: false, rename: false, manageStaff: false,
-  changeCountry: false,
-};
-
-const ROLE_SHAPES: Readonly<Record<string, RoleShape>> = {
-  super_admin: {
-    home: 'estate', staff: true, billing: true, publishPlans: true,
-    restaurants: { create: true, edit: true, toggleStatus: true, changeSubscription: true, rename: true, manageStaff: true, changeCountry: true },
-  },
-  sales: {
-    home: 'sales', staff: false, billing: false, publishPlans: false,
-    restaurants: { create: true, edit: true, toggleStatus: false, changeSubscription: true, rename: false, manageStaff: true, changeCountry: true },
-  },
-  support: {
-    home: 'estate', staff: false, billing: true, publishPlans: false,
-    restaurants: { ...NOTHING, edit: true },
-  },
-  billing: {
-    home: 'estate', staff: false, billing: true, publishPlans: true,
-    restaurants: { ...NOTHING, toggleStatus: true, changeSubscription: true },
-  },
-  read_only: {
-    home: 'estate', staff: false, billing: true, publishPlans: false, restaurants: NOTHING,
-  },
-};
-
-const RESTRICTED: RoleShape = {
-  home: 'estate', staff: false, billing: false, publishPlans: false, restaurants: NOTHING,
-};
 
 interface Section {
   /** The URL slug, `/superadmin/{path}` -- separate from the title it is shown under. */
@@ -145,6 +96,15 @@ function sectionsFor(shape: RoleShape): readonly Section[] {
   if (shape.billing) {
     sections.push({ path: 'billing', title: 'Billing', hint: 'invoices & dunning', icon: Receipt,
       render: (api) => <Billing api={api} /> });
+  }
+  // `platform.analytics.view` and `platform.audit.view`: the server refuses anyone else; these only decide whether an entry is drawn.
+  if (shape.analytics) {
+    sections.push({ path: 'analytics', title: 'Analytics', hint: 'counts & billing totals', icon: BarChart3,
+      render: (api) => <Analytics api={api} /> });
+  }
+  if (shape.audit) {
+    sections.push({ path: 'audit', title: 'Audit logs', hint: 'who did what', icon: ScrollText,
+      render: (api) => <AuditLogs api={api} /> });
   }
   if (shape.staff) {
     sections.push({ path: 'staff', title: 'Platform staff', hint: 'who works here', icon: Users,

@@ -870,7 +870,7 @@ describe('the Sales Person is named from their account, everywhere', () => {
 
   it('has ONE "expiring soon" rule: the console imports it rather than declaring a copy', async () => {
     const { readFileSync } = await import('node:fs');
-    const client = readFileSync('../frontend/src/features/restaurants/platform/subscription.ts', 'utf8');
+    const client = readFileSync('../frontend/src/features/tenants/platform/subscription.ts', 'utf8');
     expect(client, 'the console must take the rule from @universalpos/shared')
       .toMatch(/import \{ EXPIRING_WITHIN_DAYS \} from '@universalpos\/shared';/);
     expect(client, 'a second copy of the rule has appeared in the console')

@@ -3,11 +3,10 @@ import type { ReactElement } from 'react';
 import type { Api } from '../../../../services/api.js';
 import { cn } from '@/lib/utils.js';
 import { CrudStep } from './CrudStep.js';
-import { KitchensStep } from './KitchensStep.js';
 import { PrintAgentPanel } from './PrintAgentPanel.js';
 import { ItemsStep } from './ItemsStep.js';
 import { ExcelImport } from './ExcelImport.js';
-import { keyFrom, selectClass, useList, withBranch } from './common.js';
+import { keyFrom, selectClass, useList, withBranch, type KitchensStepSlot } from './common.js';
 import { Loading, Skeleton } from '@/components/ui/skeleton.js';
 import { PRINTER_DEFAULT_PORT, printerAddress, printerAddressProblem, printerPortProblem } from '@universalpos/shared';
 import { PAPER } from '../../../billing/print/receipt.js';
@@ -77,7 +76,8 @@ export function BranchPicker(props: { branches: readonly Branch[]; branchId: str
   );
 }
 
-export function SetupStep(props: { api: Api; step: SetupStepId; branchId: string | null; onChanged: () => void }): ReactElement | null {
+/** `kitchensStep` is the business type's own Kitchens step, given by the shell; without one the step shows nothing. */
+export function SetupStep(props: { api: Api; step: SetupStepId; branchId: string | null; onChanged: () => void; kitchensStep?: KitchensStepSlot | undefined }): ReactElement | null {
   // Only the floor-plan steps name floors and floor types. Read nowhere else: a plan
   // without tables (Basic) refuses these lists, and every other step would ask anyway.
   const floorPlan = FLOOR_PLAN.has(props.step);
@@ -167,8 +167,10 @@ export function SetupStep(props: { api: Api; step: SetupStepId; branchId: string
         <PrintAgentPanel api={props.api} branchId={props.branchId} />
         </div>
       );
-    case 'kitchens':
-      return <KitchensStep {...common} />;
+    case 'kitchens': {
+      const Kitchens = props.kitchensStep;
+      return Kitchens === undefined ? null : <Kitchens {...common} />;
+    }
     case 'categories':
       return (
         <CrudStep {...common} title="Menu categories" noun="category" addLabel="Add category" resource="menu/categories"
@@ -190,7 +192,7 @@ export function SetupStep(props: { api: Api; step: SetupStepId; branchId: string
 /** The floor plan's steps: a plan without tables (Basic) has none of them. */
 const FLOOR_PLAN: ReadonlySet<SetupStepId> = new Set(['floors', 'floor-types', 'tables']);
 
-export function Setup(props: { api: Api; tables?: boolean }): ReactElement {
+export function Setup(props: { api: Api; tables?: boolean; kitchensStep?: KitchensStepSlot | undefined }): ReactElement {
   const STEPS = useMemo(() => (props.tables === false ? ALL_STEPS.filter((s) => !FLOOR_PLAN.has(s.id)) : ALL_STEPS),
     [props.tables]);
   const { branches, branchId, setBranchId } = useBranchChoice(props.api);
@@ -250,7 +252,7 @@ export function Setup(props: { api: Api; tables?: boolean }): ReactElement {
 
       <div className="rounded-lg border border-border bg-card p-5">
         <SetupStep key={`${step}-${branchId ?? ''}`} api={props.api} step={step} branchId={branchId}
-          onChanged={() => { void readProgress(); }} />
+          kitchensStep={props.kitchensStep} onChanged={() => { void readProgress(); }} />
       </div>
 
       {index < STEPS.length - 1 && (
@@ -266,12 +268,13 @@ export function Setup(props: { api: Api; tables?: boolean }): ReactElement {
 }
 
 /** One setup step on its own sidebar screen, with the branch choice beside it. */
-export function StepScreen(props: { api: Api; step: SetupStepId }): ReactElement {
+export function StepScreen(props: { api: Api; step: SetupStepId; kitchensStep?: KitchensStepSlot | undefined }): ReactElement {
   const { branches, branchId, setBranchId } = useBranchChoice(props.api);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex justify-end"><BranchPicker branches={branches} branchId={branchId} onChange={setBranchId} /></div>
-      <SetupStep key={`${props.step}-${branchId ?? ''}`} api={props.api} step={props.step} branchId={branchId} onChanged={() => undefined} />
+      <SetupStep key={`${props.step}-${branchId ?? ''}`} api={props.api} step={props.step} branchId={branchId}
+        kitchensStep={props.kitchensStep} onChanged={() => undefined} />
     </div>
   );
 }

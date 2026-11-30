@@ -13,10 +13,10 @@ import '../../styles/pos.css';
 import { SignIn } from '../../features/auth/admin/SignIn.js';
 import { PinLogin } from '../../features/auth/pos/PinLogin.js';
 import { Shift } from '../../features/orders/pos/Shift.js';
-import { RestaurantGate } from '../../features/restaurants/pos/RestaurantGate.js';
-import type { PublicRestaurant } from '../../features/restaurants/admin/RestaurantPage.js';
-import { RestaurantMark } from '../../features/restaurants/pos/RestaurantGate.js';
-import { InstallHelp } from '../../features/restaurants/pos/InstallHelp.js';
+import { RestaurantGate } from '../../features/tenants/pos/RestaurantGate.js';
+import type { PublicRestaurant } from '../../features/tenants/admin/RestaurantPage.js';
+import { RestaurantMark } from '../../features/tenants/pos/RestaurantGate.js';
+import { InstallHelp } from '../../features/tenants/pos/InstallHelp.js';
 import { isInstalledApp, wantsInstallHelp, withoutInstallParam } from '../../lib/posApp.js';
 import { setPosAppIdentity } from '../../services/posApp.js';
 

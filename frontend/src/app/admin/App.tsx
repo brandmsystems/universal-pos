@@ -20,7 +20,8 @@ import { SignIn } from '../../features/auth/admin/SignIn.js';
 import { AcceptInvite, readInviteToken } from '../../features/auth/admin/AcceptInvite.js';
 import { PosKdsAccessPage } from '../../features/access/admin/pos-kds-access/PosKdsAccessPage.js';
 import { Setup, StepScreen } from '../../features/settings/admin/setup/Setup.js';
-import { OpenOrders } from '../../features/orders/admin/OpenOrders.js';
+import { OpenOrders } from '../../business-modules/restaurant/admin/OpenOrders.js';
+import { KitchensStep } from '../../business-modules/restaurant/admin/KitchensStep.js';
 import { PrintedBill } from '../../features/billing/admin/PrintedBill.js';
 import { Bills } from '../../features/billing/admin/Bills.js';
 import { useThemeColor } from '../../lib/theme.js';
@@ -29,7 +30,7 @@ import { BusinessProvider } from '../../lib/businessContext.js';
 import {
   AdminRestaurantLoading, RestaurantNotFound, RestaurantUnavailable, RestaurantUnreachable,
   slugFromPath, useRestaurantBySlug,
-} from '../../features/restaurants/admin/RestaurantPage.js';
+} from '../../features/tenants/admin/RestaurantPage.js';
 import { adminLocationFromPath, adminPath } from '../../lib/restaurantPath.js';
 import '../../styles/admin.css';
 import { UserBadge } from '../../components/UserBadge.js';
@@ -370,11 +371,11 @@ export function App(): ReactElement {
         ) : current.resource === 'tax' ? (
           <TaxRates api={api} />
         ) : current.resource === 'setup' ? (
-          <Setup api={api} tables={plan.state !== 'known' || plan.entitlements.tables} />
+          <Setup api={api} tables={plan.state !== 'known' || plan.entitlements.tables} kitchensStep={KitchensStep} />
         ) : current.resource === 'menu/items' ? (
           <StepScreen key="items" api={api} step="items" />
         ) : current.resource === 'stations' ? (
-          <StepScreen key="kitchens" api={api} step="kitchens" />
+          <StepScreen key="kitchens" api={api} step="kitchens" kitchensStep={KitchensStep} />
         ) : current.resource === 'printers' ? (
           <StepScreen key="printers" api={api} step="printers" />
         ) : current.resource === 'access' ? (

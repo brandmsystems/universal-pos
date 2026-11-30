@@ -6,7 +6,9 @@ The detailed client rules are in `docs/frontend/FRONTEND.md`.
 ```
 frontend/src/
   app/         three shells: platform, admin, pos
-  features/    <domain>/<app>/   (billing, orders, settings, restaurants ...)
+  features/    <domain>/<app>/   (billing, orders, settings, tenants ...); shared by every business type
+  business-modules/<type>/   code only ONE business type uses (restaurant: OpenOrders, KitchensStep);
+               shared code never imports it, the shell passes it in as a prop (see its README)
   components/  shared UI (ui/ primitives, admin/, platform/, pos/)
   lib/         pure logic: money, theme, business (registry helpers), paths
   services/    API clients, offline queue, lease, storage

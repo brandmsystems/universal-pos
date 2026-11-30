@@ -14,9 +14,11 @@ import { createRoot, type Root } from 'react-dom/client';
 
 vi.mock('../src/features/dashboard/platform/Dashboard.js', () => ({ Dashboard: () => <p data-screen="">Estate dashboard</p> }));
 vi.mock('../src/features/dashboard/platform/SalesDashboard.js', () => ({ SalesDashboard: () => <p data-screen="">Sales dashboard</p> }));
-vi.mock('../src/features/restaurants/platform/Restaurants.js', () => ({ Restaurants: () => <p data-screen="">Restaurants</p> }));
+vi.mock('../src/features/tenants/platform/Restaurants.js', () => ({ Restaurants: () => <p data-screen="">Restaurants</p> }));
 vi.mock('../src/features/billing/platform/Plans.js', () => ({ Plans: () => <p data-screen="">Plans</p> }));
 vi.mock('../src/features/billing/platform/Billing.js', () => ({ Billing: () => <p data-screen="">Billing</p> }));
+vi.mock('../src/features/dashboard/platform/Analytics.js', () => ({ Analytics: () => <p data-screen="">Analytics</p> }));
+vi.mock('../src/features/audit/platform/AuditLogs.js', () => ({ AuditLogs: () => <p data-screen="">Audit logs</p> }));
 vi.mock('../src/features/users/platform/Staff.js', () => ({ Staff: () => <p data-screen="">Platform staff</p> }));
 vi.mock('../src/features/users/platform/SalesPersons.js', () => ({ SalesPersons: () => <p data-screen="">Sales persons</p> }));
 vi.mock('../src/features/settings/platform/Countries.js', () => ({ Countries: () => <p data-screen="">Countries</p> }));
@@ -85,6 +87,8 @@ const SUPERADMIN_SECTIONS = [
   { screen: 'Sales persons', path: '/superadmin/sales-persons' },
   { screen: 'Plans', path: '/superadmin/plans' },
   { screen: 'Billing', path: '/superadmin/billing' },
+  { screen: 'Analytics', path: '/superadmin/analytics' },
+  { screen: 'Audit logs', path: '/superadmin/audit' },
   { screen: 'Platform staff', path: '/superadmin/staff' },
   { screen: 'Countries', path: '/superadmin/countries' },
 ];
@@ -95,7 +99,7 @@ describe('Superadmin', () => {
     await render('platform', '/superadmin');
     expect(window.location.pathname).toBe('/superadmin/dashboard');
     expect(host.textContent).toContain('control plane');
-    expect(entries()).toEqual(['Dashboard', 'Restaurants', 'Sales persons', 'Plans', 'Billing', 'Platform staff', 'Countries']);
+    expect(entries()).toEqual(['Dashboard', 'Restaurants', 'Sales persons', 'Plans', 'Billing', 'Analytics', 'Audit logs', 'Platform staff', 'Countries']);
     for (const entry of ADMIN_ENTRIES) expect(entries()).not.toContain(entry);
     expect(await clickEach()).toEqual(SUPERADMIN_SECTIONS);
   });

@@ -404,7 +404,9 @@ describe('the control plane serves the whole declared surface', () => {
     // 38 -> 42: country and currency (0084) -- the countries offered, their
     // settings, and a restaurant's country-change preview and change.
     // 42 -> 43: GET /audit/recent, the Super Admin dashboard's recent activity.
-    expect(routes.length).toBe(43);
+    // 43 -> 44: GET /audit, the Audit Logs page (filtered, keyset-paged history).
+    // 44 -> 45: GET /analytics/overview, estate analytics (control-plane tables only).
+    expect(routes.length).toBe(45);
   });
 
   it('refuses a tenant-plane token outright, before any handler', async () => {
@@ -1183,6 +1185,120 @@ describe('the invoice and dunning screens read what the documents say', () => {
     const attempt = await control('POST', `/dunning/${invoiceTenant.tenantId}/outreach`,
       { as: { id: readOnlyId, role: 'read_only' }, payload: { channel: 'email' } });
     expect(attempt.status).toBe(403);
+  });
+
+  /* ------------------------------------------- Phase 2 slice B: platform analytics --- */
+
+  // The database is shared and accumulates rows across runs, so these tests never assert an absolute
+  // count of the whole estate. Each compares the endpoint with an INDEPENDENT query over the same
+  // filter, and pins the figures this describe's own fixture (one 118000 INR invoice, issued, overdue,
+  // nothing captured) must contribute.
+  const overview = async (query = '', as?: { id: string; role: string }) =>
+    control('GET', `/analytics/overview${query}`, as === undefined ? {} : { as });
+
+  it('GET /analytics/overview: the shape, with real counts that agree with independent queries', async () => {
+    const result = await overview();
+    expect(result.status, JSON.stringify(result.body)).toBe(200);
+    const body = result.body as unknown as {
+      tenants: { total: number; byStatus: Array<{ key: string; count: number }>; byBusinessType: Array<{ key: string; count: number }>; registrationsByMonth: Array<{ key: string; count: number }> };
+      platformUsers: { total: number; active: number; byRole: Array<{ key: string; count: number }> };
+      subscriptions: { byStatus: Array<{ key: string; count: number }>; byPlan: Array<{ key: string; count: number }>; withoutSubscription: number; renewalsWithin7Days: number; renewalsWithin30Days: number; lapsed: number };
+      billing: Array<{ currency: string; invoicedMinor: number; collectedMinor: number; outstandingMinor: number; overdueMinor: number; invoices: number }>;
+      range: { from: string; to: string };
+    };
+    const tenants = Number((await db.query<{ n: string }>(`SELECT count(*)::text AS n FROM platform.tenant`)).rows[0]!.n);
+    expect(body.tenants.total).toBe(tenants);
+    expect(body.tenants.byStatus.reduce((sum, row) => sum + row.count, 0), 'every tenant has exactly one status').toBe(tenants);
+    expect(body.tenants.byBusinessType.reduce((sum, row) => sum + row.count, 0)).toBe(tenants);
+    const users = Number((await db.query<{ n: string }>(`SELECT count(*)::text AS n FROM platform.platform_user`)).rows[0]!.n);
+    expect(body.platformUsers.total).toBe(users);
+    expect(body.platformUsers.byRole.map((r) => r.key).sort(), 'every platform role is listed, even with no one in it')
+      .toEqual(['billing', 'read_only', 'sales', 'super_admin', 'support']);
+    const subscribed = body.subscriptions.byStatus.reduce((sum, row) => sum + row.count, 0);
+    expect(subscribed + body.subscriptions.withoutSubscription, 'each tenant is subscribed or is not').toBe(tenants);
+    // 12 contiguous months ending now, zero months included.
+    expect(body.tenants.registrationsByMonth).toHaveLength(12);
+    expect(body.tenants.registrationsByMonth.at(-1)!.key).toBe(new Date().toISOString().slice(0, 7));
+    expect(body.tenants.registrationsByMonth.reduce((sum, row) => sum + row.count, 0)).toBeGreaterThan(0);
+  });
+
+  it('billing is real invoice data per currency: this fixture is invoiced, overdue, and uncollected', async () => {
+    await db.query(`UPDATE platform.tenant SET business_type = 'salon' WHERE id = $1`, [invoiceTenant.tenantId]);
+    const scoped = await overview('?businessType=salon&from=2026-01-01&to=2026-12-31');
+    expect(scoped.status, JSON.stringify(scoped.body)).toBe(200);
+    const inr = (scoped.body['billing'] as Array<Record<string, number | string>>).find((row) => row['currency'] === 'INR')!;
+    expect(inr, 'the fixture invoice is in the window').toBeDefined();
+    const expected = (await db.query<{ invoiced: string; collected: string; overdue: string }>(
+      `SELECT sum(i.total_minor)::text AS invoiced,
+              coalesce(sum(p.amount_minor), 0)::text AS collected,
+              sum(i.total_minor) FILTER (WHERE i.status = 'issued' AND i.due_date < current_date)::text AS overdue
+         FROM platform.invoice i
+         JOIN platform.tenant t ON t.id = i.tenant_id
+         LEFT JOIN platform.gateway_payment p ON p.invoice_id = i.id AND p.status = 'captured'
+        WHERE t.business_type = 'salon' AND i.currency = 'INR' AND i.status IN ('issued', 'paid')
+          AND i.issue_date BETWEEN '2026-01-01' AND '2026-12-31'`)).rows[0]!;
+    expect(inr['invoicedMinor']).toBe(Number(expected.invoiced));
+    expect(inr['collectedMinor']).toBe(Number(expected.collected));
+    expect(inr['overdueMinor']).toBe(Number(expected.overdue));
+    expect(inr['invoicedMinor'] as number, 'includes the 118000 fixture').toBeGreaterThanOrEqual(118000);
+    expect(inr['outstandingMinor'] as number).toBeGreaterThanOrEqual(118000);
+  });
+
+  it('"nothing invoiced" is an empty list, never zeros: a window with no invoices has no currency rows', async () => {
+    const none = await overview('?from=2001-01-01&to=2001-12-31');
+    expect(none.status).toBe(200);
+    expect(none.body['billing']).toEqual([]);
+  });
+
+  it('each filter narrows to what an independent query finds', async () => {
+    await db.query(`UPDATE platform.tenant SET business_type = 'salon' WHERE id = $1`, [invoiceTenant.tenantId]);
+    const salon = Number((await db.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM platform.tenant WHERE business_type = 'salon'`)).rows[0]!.n);
+    const byType = (await overview('?businessType=salon')).body as unknown as { tenants: { total: number; byBusinessType: Array<{ key: string; count: number }> } };
+    expect(byType.tenants.total).toBe(salon);
+    expect(byType.tenants.byBusinessType).toEqual([{ key: 'salon', count: salon }]);
+
+    const active = Number((await db.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM platform.tenant WHERE business_type = 'salon' AND status = 'active'`)).rows[0]!.n);
+    const both = (await overview('?businessType=salon&status=active')).body as unknown as { tenants: { total: number } };
+    expect(both.tenants.total).toBe(active);
+
+    const pro = Number((await db.query<{ n: string }>(
+      `SELECT count(*)::text AS n FROM platform.tenant t
+         JOIN LATERAL (SELECT plan_id FROM platform.subscription s WHERE s.tenant_id = t.id ORDER BY s.created_at DESC, s.id DESC LIMIT 1) s ON true
+         JOIN platform.plan p ON p.id = s.plan_id
+        WHERE t.business_type = 'salon' AND p.key = 'pro'`)).rows[0]!.n);
+    const byPlan = (await overview('?businessType=salon&plan=pro')).body as unknown as { tenants: { total: number } };
+    expect(byPlan.tenants.total).toBe(pro);
+    expect(salon, 'the filter is not a no-op: salon is a strict subset of the estate').toBeLessThan(
+      ((await overview()).body as unknown as { tenants: { total: number } }).tenants.total);
+  });
+
+  it('refuses a malformed or unsupported filter with the named 400, and a range over 36 months', async () => {
+    for (const query of ['?businessType=spaceship', '?status=exploded', '?plan=Not%20A%20Key', '?from=garbage',
+      '?from=2026-12-01&to=2026-01-01', '?from=2020-01-01&to=2026-01-01']) {
+      expectRefusal(await overview(query), 'analytics_filter_invalid');
+    }
+  });
+
+  it('is open to the estate roles and closed to the Salesperson and to a tenant token', async () => {
+    const holders = await db.query<{ key: string }>(
+      `SELECT r.key FROM platform.platform_role r JOIN platform.platform_role_permission rp ON rp.platform_role_id = r.id
+        WHERE rp.permission_key = 'platform.analytics.view' ORDER BY r.key`);
+    expect(holders.rows.map((r) => r.key)).toEqual(['billing', 'read_only', 'super_admin', 'support']);
+    const billingId = await platformUser('billing', 'analytics-billing');
+    const salesId = await platformUser('sales', 'analytics-sales');
+    for (const as of [{ id: superAdminId, role: 'super_admin' }, { id: supportId, role: 'support' },
+      { id: readOnlyId, role: 'read_only' }, { id: billingId, role: 'billing' }]) {
+      expect((await overview('', as)).status, as.role).toBe(200);
+    }
+    expect((await overview('', { id: salesId, role: 'sales' })).status, 'sales sees only their own book').toBe(403);
+    const tenantToken = signToken({ sub: invoiceTenant.ownerUserId, tenant_id: invoiceTenant.tenantId,
+      iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600 }, KEY);
+    const tenant = await app.inject({ method: 'GET', url: '/api/platform/analytics/overview', headers: { authorization: `Bearer ${tenantToken}` } });
+    expect(tenant.statusCode).toBe(403);
+    const anonymous = await app.inject({ method: 'GET', url: '/api/platform/analytics/overview' });
+    expect(anonymous.statusCode).toBe(401);
   });
 });
 

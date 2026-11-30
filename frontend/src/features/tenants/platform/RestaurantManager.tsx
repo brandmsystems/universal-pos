@@ -21,6 +21,7 @@ import {
   ChangePlanModal, CountryModal, EditRestaurantModal, ExpiryText, RestaurantDetailModal, StatusModal,
 } from './RestaurantModals.js';
 import { NewRestaurantModal } from './NewRestaurantModal.js';
+import type { RestaurantPermissions } from '../../../lib/platformRoleShapes.js';
 import { ListSkeleton } from '../../../components/platform/skeletons.js';
 
 /**
@@ -46,22 +47,7 @@ import { ListSkeleton } from '../../../components/platform/skeletons.js';
 const READ_LIMIT = 200;
 const PAGE_SIZE = 10;
 
-export interface RestaurantPermissions {
-  readonly create: boolean;
-  readonly edit: boolean;
-  readonly toggleStatus: boolean;
-  readonly changeSubscription: boolean;
-  /** A new address (slug). Super Admin only; the server holds the key. */
-  readonly rename: boolean;
-  /** A restaurant's staff and their PINs (`platform.tenant.staff`): Sales person and Super Admin. */
-  readonly manageStaff: boolean;
-  /**
-   * Its country and currency, before its first bill (`platform.tenant.country`):
-   * Super Admin, and a Sales person only while a Super Admin allows it -- the
-   * modal reads that setting and says so; the server decides.
-   */
-  readonly changeCountry: boolean;
-}
+export type { RestaurantPermissions };
 
 const STATUS_FILTERS = [
   { value: 'active', label: 'Active' },

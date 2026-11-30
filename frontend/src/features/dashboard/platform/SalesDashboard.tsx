@@ -6,9 +6,9 @@ import { CalendarClock, CalendarX, CircleCheck, CreditCard, IndianRupee, Store }
 import { StatTile, failedRead, formatMoney } from '../../../components/platform/kit.js';
 import {
   EXPIRING_WITHIN_DAYS, subscriptionHealth, type SubscriptionHealth,
-} from '../../restaurants/platform/subscription.js';
+} from '../../tenants/platform/subscription.js';
 import type { TenantSummary } from '../../../types/restaurant.js';
-import { RestaurantManager, type RestaurantPermissions } from '../../restaurants/platform/RestaurantManager.js';
+import { RestaurantManager, type RestaurantPermissions } from '../../tenants/platform/RestaurantManager.js';
 import { Skeleton } from '@/components/ui/skeleton.js';
 
 /**

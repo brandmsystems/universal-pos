@@ -1,27 +1,18 @@
 import { useState } from 'react';
 import type { ReactElement } from 'react';
-import type { Api } from '../../../../services/api.js';
+import type { Api } from '../../../services/api.js';
 import { Input } from '@/components/ui/input.js';
 import { Badge } from '@/components/ui/badge.js';
-import { FormModal } from '../../../../components/admin/form-modal.js';
-import { RefusalBanner } from '../../../../components/admin/banner.js';
+import { FormModal } from '../../../components/admin/form-modal.js';
+import { RefusalBanner } from '../../../components/admin/banner.js';
 import {
   Field, ModalFooter, StepHeader, StepTable, refusalOf, selectClass, useList, withBranch,
-} from './common.js';
-
-export interface KitchenRow {
-  readonly id: string;
-  readonly code: string;
-  readonly name: string;
-  readonly kind: 'food' | 'beverage';
-  readonly displayOrder: number;
-  readonly printerId: string | null;
-  readonly printerName: string | null;
-}
+} from '../../../features/settings/admin/setup/common.js';
+import type { KitchenRow, KitchensStepProps } from '../../../features/settings/admin/setup/common.js';
 
 interface PrinterRow { readonly id: string; readonly name: string }
 
-export function KitchensStep(props: { api: Api; branchId: string | null; onChanged?: () => void }): ReactElement {
+export function KitchensStep(props: KitchensStepProps): ReactElement {
   const kitchens = useList<KitchenRow>(props.api, withBranch('/admin/kitchens', props.branchId));
   const printers = useList<PrinterRow>(props.api, withBranch('/admin/printers', props.branchId));
   const [editing, setEditing] = useState<KitchenRow | 'new' | null>(null);

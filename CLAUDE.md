@@ -17,6 +17,30 @@ local credentials, printers, change log), `README.md` (setup and commands),
 
 ---
 
+## Approved direction (2026-11-28) -- not built yet
+
+Recorded in `universal.pos.md` (section 16.3 has each decision's approval status); **the rules below still
+describe what runs today** and win until a change ships (then this file is updated).
+
+- **Master roadmap (2026-11-30), eight phases:** 1 Audit and restructuring, 2 Platform Super Admin, 3 Sales Management, 4 Business registry and tenant onboarding, 5 Universal shared POS engine, 6 Individual business POS applications, 7 Security and QA, 8 SaaS deployment (`universal.pos.md` 15.0). The Sales Manager role belongs to Phase 3; MFA, CSRF and rate limiting to Phase 7.
+- **Approved:** addresses `/superadmin` (Super Admin only) and `/platform` (Sales Person, Support, Billing,
+  Read-only, later Sales Manager); permissions always enforced on the server, never by client redirects;
+  one React + Vite app with role-based layouts and business modules; rename to `universalpos` through reviewed
+  migrations; phases 1 Audit, 2 Foundation, 3 Platform Management, 4 Restaurant, 5 Optical, 6 SaaS Billing and
+  Reports, 7 Additional Businesses, 8 Security, Testing and Deployment.
+- **Approved in principle, not implemented:** `/{slug}/admin/...` admin routes with temporary 302 redirects
+  (POS paths, invite links and installed POS apps unchanged; mobile compatibility **not verified** until tested
+  on devices).
+- **Not approved:** a new till-registration flow (security design only, section 5.3). Until it is approved a till
+  registers as described under "Identity and sign-in" below.
+- **Pending the owner:** all Optical requirements; no Optical code until confirmed.
+- **Phase 2 scope is limited to the foundation** (section 15.1): no Optical features, no route or nginx changes,
+  no pairing codes, no destructive migrations.
+- The client's platform role shapes (`frontend/src/lib/platformRoleShapes.ts`) are held to the server's roles by
+  `backend/tests/authz/platformRoleShapes.test.ts`: change a platform role and that test says what to mirror.
+
+---
+
 ## What the product is today
 
 **Only the Basic plan is sold (0077).** Standard and Pro are retired plan versions,
@@ -125,6 +149,7 @@ backend/src/    server/    app.ts, server.ts
                 routes/    route tables + handlers/ (the thin route layer)
 backend/tests/  vitest, run from backend
 frontend/src/   app/ (3 shells: platform admin pos), features/<domain>/<app>/,
+                business-modules/<type>/ (code only one business type uses),
                 components/ services/ lib/ hooks/ types/ styles/
 shared/         code both sides import (@universalpos/shared)
 print-agent/    the on-premises printer bridge

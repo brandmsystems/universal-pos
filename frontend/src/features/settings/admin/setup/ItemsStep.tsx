@@ -11,7 +11,7 @@ import {
   Field, ModalFooter, StepHeader, StepTable, currencySymbol, formatRupees, paiseFrom, refusalOf, rupeesFrom, selectClass,
   useList, withBranch,
 } from './common.js';
-import type { KitchenRow } from './KitchensStep.js';
+import type { KitchenRow } from './common.js';
 import { AddOnsSection, type AddOnGroup } from './AddOnsSection.js';
 import { TaxSplitText, useTaxSplits } from '../TaxSplit.js';
 import { useBusiness } from '../../../../lib/businessContext.js';

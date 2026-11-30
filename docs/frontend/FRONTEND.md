@@ -706,7 +706,7 @@ no other way to make a till. The restaurant's login page is the manager's alone:
 staff account is refused by the server (`staff_use_pin`), and the page says where
 staff sign in. The admin offers no staff management -- **POS Access** is read only;
 staff are added, given PINs and switched off by the Sales person in the console
-(`features/restaurants/platform/TenantStaff.tsx`), which never shows a manager as
+(`features/tenants/platform/TenantStaff.tsx`), which never shows a manager as
 changeable. Every one of those answers is the server's; the client only stops
 offering what would be refused.
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 import { ApiError, type Api } from '../../../../services/api.js';
 import { Button } from '@/components/ui/button.js';
 import { Label } from '@/components/ui/label.js';
@@ -11,6 +11,21 @@ import { Loading, Skeleton } from '@/components/ui/skeleton.js';
 import { formatMinor, minorFrom, minorFromTyped, typedFromMinor } from '../../../../lib/money.js';
 
 /** Shared pieces of the setup screens: loading a list, a field, a table, words for a refusal. */
+
+/** A kitchen station as the manager's lists read it (Items reads it; the restaurant's Kitchens step edits it). */
+export interface KitchenRow {
+  readonly id: string;
+  readonly code: string;
+  readonly name: string;
+  readonly kind: 'food' | 'beverage';
+  readonly displayOrder: number;
+  readonly printerId: string | null;
+  readonly printerName: string | null;
+}
+
+/** What a business type's own Kitchens step takes. The shell supplies it, so shared setup code never imports a type's folder. */
+export interface KitchensStepProps { readonly api: Api; readonly branchId: string | null; readonly onChanged?: () => void }
+export type KitchensStepSlot = ComponentType<KitchensStepProps>;
 
 export const selectClass = 'h-10 w-full rounded-md border border-input bg-card px-2.5 text-sm';
 const fieldLabel = 'text-xs font-semibold uppercase tracking-wider text-muted-foreground';

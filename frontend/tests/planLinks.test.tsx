@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { ENTITLEMENTS, entitlementsFromTerms, planTermsFor } from '@universalpos/shared';
 import { restaurantLinks } from '../src/lib/restaurantPath.js';
 import { createStore } from '../src/services/storage.js';
-import { chooseRestaurantAddress } from '../src/features/restaurants/pos/RestaurantGate.js';
+import { chooseRestaurantAddress } from '../src/features/tenants/pos/RestaurantGate.js';
 import { createApi } from '../src/services/api.js';
 import { PosKdsAccessPage } from '../src/features/access/admin/pos-kds-access/PosKdsAccessPage.js';
 import { SignIn as RestaurantSignIn } from '../src/features/auth/admin/SignIn.js';

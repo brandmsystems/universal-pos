@@ -116,6 +116,8 @@ const SQL_LAYER: Readonly<Record<string, string>> = {
     'reads the target FOR UPDATE with its running net in one statement, then writes the adjustment by INSERT ... SELECT so the pinned price comes from the row itself',
   'modules/orders/session.ts':
     'session open spans table_session, table_session_table and sales_order; the outstanding-money check is an aggregate over bill and tender',
+  'modules/inventory/stock.ts':
+    'stock of sold items on the append-only ledger (app.stock_movement) and its balance: tracking, adjustments, write-offs, the sale deduction, levels and history. Every statement names tenant_id; the ledger is written only by INSERT and the balance only by its trigger, so a repository over one table has no shape for it',
   'modules/inventory/deduct.ts':
     'expands kot_line -> recipe_version_expansion and posts the ledger under a per-KOT dedupe key; the SAVEPOINT retry is not expressible through a repository',
   'modules/metering/usageRollup.ts':
