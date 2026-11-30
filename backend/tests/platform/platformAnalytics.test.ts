@@ -15,7 +15,7 @@ import { decodeCursor, encodeCursor, likeContains, AuditFilterInvalidError } fro
 const SRC = path.resolve(import.meta.dirname, '../../src/modules/platform');
 
 describe('the control plane reads no tenant data', () => {
-  for (const file of ['analytics.ts', 'auditLog.ts']) {
+  for (const file of ['analytics.ts', 'auditLog.ts', 'businessCategories.ts', 'subscriptionsView.ts', 'notificationFeed.ts']) {
     it(`${file} names no app.* table and imports nothing from the tenant plane`, () => {
       const source = readFileSync(path.join(SRC, file), 'utf8');
       expect(source.length, 'the file was read').toBeGreaterThan(1500);

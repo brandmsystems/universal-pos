@@ -406,7 +406,13 @@ describe('the control plane serves the whole declared surface', () => {
     // 42 -> 43: GET /audit/recent, the Super Admin dashboard's recent activity.
     // 43 -> 44: GET /audit, the Audit Logs page (filtered, keyset-paged history).
     // 44 -> 45: GET /analytics/overview, estate analytics (control-plane tables only).
-    expect(routes.length).toBe(45);
+    // 45 -> 49: GET /users/:id, GET /users/:id/activity, POST /users/:id/role, POST /users/:id/sessions/revoke.
+    // 49 -> 51: GET /business-categories and PATCH /business-categories/:key.
+    // 51 -> 53: GET /tenants/:id/detail and GET /subscriptions.
+    // 53 -> 54: GET /invoices/:id, an invoice with its lines, tax by head and payments.
+    // 54 -> 55: GET /notifications, the staff notification feed (derived, read only).
+    // 55 -> 56: GET /settings/overview, the read-only Platform settings page.
+    expect(routes.length).toBe(56);
   });
 
   it('refuses a tenant-plane token outright, before any handler', async () => {
@@ -1299,6 +1305,104 @@ describe('the invoice and dunning screens read what the documents say', () => {
     expect(tenant.statusCode).toBe(403);
     const anonymous = await app.inject({ method: 'GET', url: '/api/platform/analytics/overview' });
     expect(anonymous.statusCode).toBe(401);
+  });
+
+  /* --------------------------------------- Phase 2 slice F: invoice detail and date filters --- */
+
+  const invoiceIdOf = async (): Promise<string> =>
+    (await db.query<{ id: string }>(`SELECT id FROM platform.invoice WHERE tenant_id = $1`, [invoiceTenant.tenantId])).rows[0]!.id;
+  interface InvoiceDetailBody {
+    invoiceId: string; number: string; status: string; paymentState: string; overdue: boolean; totalMinor: number; capturedMinor: number;
+    outstandingMinor: number; periodStart: string; periodEnd: string;
+    supplier: { legalName: string; gstin: string; stateCode: string };
+    recipient: { legalName: string; gstin: string | null; stateCode: string; address: string };
+    lines: Array<{ lineNo: number; kind: string; description: string; sacCode: string | null; quantity: number | null; unitPriceMinor: number | null; amountMinor: number }>;
+    taxByHead: Array<{ name: string; rateBps: number; amountMinor: number }>;
+    payments: Array<Record<string, unknown>> | null;
+  }
+
+  it('GET /invoices/:id: the document as issued, with lines, tax by head, the parties as RECORDED, and nothing paid yet', async () => {
+    const id = await invoiceIdOf();
+    const result = await control('GET', `/invoices/${id}`);
+    expect(result.status, JSON.stringify(result.body)).toBe(200);
+    const d = result.body as unknown as InvoiceDetailBody;
+    expect(d).toMatchObject({ invoiceId: id, status: 'issued', paymentState: 'unpaid', overdue: true, totalMinor: 118000, capturedMinor: 0, outstandingMinor: 118000 });
+    expect(d.recipient.legalName, 'the snapshot, not the renamed tax profile').toBe('Probe Restaurant LLP AS INVOICED');
+    expect(d.supplier).toEqual({ legalName: 'Kat Kitchen Pvt Ltd', gstin: '29ABCDE1234F1Z5', stateCode: '29' });
+    expect(d.lines).toEqual([expect.objectContaining({ lineNo: 1, kind: 'segment', description: 'Platform Surface Plan x1', sacCode: '997331', quantity: 1, unitPriceMinor: 100000, amountMinor: 100000 })]);
+    expect(d.taxByHead).toEqual([{ name: 'CGST', rateBps: 900, amountMinor: 9000 }, { name: 'SGST', rateBps: 900, amountMinor: 9000 }]);
+    // The detail must add up: lines + tax = the total the list shows.
+    const taxTotal = d.taxByHead.reduce((sum, t) => sum + t.amountMinor, 0);
+    expect(d.lines.reduce((sum, l) => sum + l.amountMinor, 0) + taxTotal).toBe(d.totalMinor);
+    expect(d.payments, 'a role that may see payments gets a list, empty when none was made').toEqual([]);
+    const listed = ((await control('GET', `/invoices?tenantId=${invoiceTenant.tenantId}`)).body as unknown as Array<Record<string, unknown>>)[0]!;
+    expect(listed['paymentState'], 'the list carries the same derived state').toBe('unpaid');
+  });
+
+  it('a captured partial payment makes it partially paid with the remainder outstanding; a failed one changes nothing; the gateway token is never returned', async () => {
+    const id = await invoiceIdOf();
+    await db.query(
+      `INSERT INTO platform.gateway_payment (id, tenant_id, invoice_id, gateway, gateway_payment_id, amount_minor, currency, status, captured_at, method_token, method_brand, method_last4)
+       VALUES ($1, $2, $3, 'testpay', $4, 50000, 'INR', 'captured', now(), 'tok_secret_value_123', 'visa', '4242'),
+              ($5, $2, $3, 'testpay', $6, 118000, 'INR', 'failed', NULL, NULL, NULL, NULL)`,
+      [randomUUID(), invoiceTenant.tenantId, id, `pay_${randomUUID()}`, randomUUID(), `pay_${randomUUID()}`]);
+    await db.query(`UPDATE platform.gateway_payment SET failure_code = 'card_declined' WHERE invoice_id = $1 AND status = 'failed'`, [id]);
+    try {
+      const d = (await control('GET', `/invoices/${id}`)).body as unknown as InvoiceDetailBody;
+      expect(d).toMatchObject({ paymentState: 'partially_paid', capturedMinor: 50000, outstandingMinor: 68000, status: 'issued' });
+      expect(d.payments).toHaveLength(2);
+      const captured = d.payments!.find((p) => p['status'] === 'captured')!;
+      expect(captured).toMatchObject({ amountMinor: 50000, currency: 'INR', gateway: 'testpay', methodBrand: 'visa', methodLast4: '4242' });
+      const failed = d.payments!.find((p) => p['status'] === 'failed')!;
+      expect(failed['failureCode']).toBe('card_declined');
+      expect(failed['capturedAt']).toBeNull();
+      expect(JSON.stringify(d), 'the gateway token never leaves the database').not.toContain('tok_secret_value_123');
+      expect(Object.keys(captured).sort()).toEqual(['amountMinor', 'capturedAt', 'createdAt', 'currency', 'failureCode', 'gateway', 'methodBrand', 'methodLast4', 'paymentId', 'status']);
+    } finally {
+      await db.query(`DELETE FROM platform.gateway_payment WHERE invoice_id = $1`, [id]);
+    }
+  });
+
+  it('a role without platform.payment.view gets payments:null, not an empty list (the detail module, called as that role would be)', async () => {
+    const { invoiceDetail } = await import('../../src/modules/billing/invoiceLedger.js');
+    const withoutPayments = await invoiceDetail(db, await invoiceIdOf(), { includePayments: false });
+    expect(withoutPayments.payments).toBeNull();
+    const withPayments = await invoiceDetail(db, await invoiceIdOf(), { includePayments: true });
+    expect(withPayments.payments).toEqual([]);
+    // Today every role that holds invoice.view also holds payment.view; the split is the key's, kept ready.
+    const roles = await db.query<{ key: string }>(
+      `SELECT r.key FROM platform.platform_role r JOIN platform.platform_role_permission a ON a.platform_role_id = r.id AND a.permission_key = 'platform.invoice.view'
+        WHERE NOT EXISTS (SELECT 1 FROM platform.platform_role_permission b WHERE b.platform_role_id = r.id AND b.permission_key = 'platform.payment.view')`);
+    expect(roles.rows).toEqual([]);
+  });
+
+  it('refuses an unknown or malformed invoice, hides it from a Salesperson who did not sell the business, and refuses a tenant token', async () => {
+    expect((await control('GET', `/invoices/${randomUUID()}`)).status).toBe(404);
+    const unknownBody = (await control('GET', `/invoices/${randomUUID()}`)).body;
+    expect(JSON.stringify(unknownBody)).toContain('invoice_unknown');
+    const malformed = await control('GET', '/invoices/not-a-uuid');
+    expect(malformed.status).toBeGreaterThanOrEqual(400);
+    expect(malformed.status).toBeLessThan(500);
+    const rep = await platformUser('sales', 'Invoice Rep');
+    const hidden = await control('GET', `/invoices/${await invoiceIdOf()}`, { as: { id: rep, role: 'sales' } });
+    expect(hidden.status, 'not the rep who provisioned it').toBe(404);
+    expect(JSON.stringify(hidden.body)).toContain('invoice_unknown');
+    expect(JSON.stringify(hidden.body)).not.toContain('Probe Restaurant');
+    const tenantToken = signToken({ sub: invoiceTenant.ownerUserId, tenant_id: invoiceTenant.tenantId, iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 600 }, KEY);
+    const tenant = await app.inject({ method: 'GET', url: `/api/platform/invoices/${await invoiceIdOf()}`, headers: { authorization: `Bearer ${tenantToken}` } });
+    expect(tenant.statusCode).toBe(403);
+  });
+
+  it('the invoice list filters by issue date: inside the window it is there, outside it is not, and a bad or backwards date is a named 400', async () => {
+    const inside = (await control('GET', `/invoices?tenantId=${invoiceTenant.tenantId}&from=2026-06-01&to=2026-06-01`)).body as unknown as Array<Record<string, unknown>>;
+    expect(inside).toHaveLength(1);
+    expect((await control('GET', `/invoices?tenantId=${invoiceTenant.tenantId}&from=2026-06-02`)).body as unknown as unknown[]).toEqual([]);
+    expect((await control('GET', `/invoices?tenantId=${invoiceTenant.tenantId}&to=2026-05-31`)).body as unknown as unknown[]).toEqual([]);
+    for (const query of ['from=garbage', 'to=2026-13-45', 'from=2026-02-30', 'from=2026-06-10&to=2026-06-01']) {
+      const refused = await control('GET', `/invoices?tenantId=${invoiceTenant.tenantId}&${query}`);
+      expect(refused.status, query).toBe(400);
+      expect(refused.body['error'], query).toBe('invoice_filter_invalid');
+    }
   });
 });
 

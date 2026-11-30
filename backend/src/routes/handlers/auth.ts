@@ -562,7 +562,7 @@ export function authHandlers(jwtKey: string): Record<string, Handler> {
         return rejected(reply, { ...NO_SUBJECT, reason: read.refusal });
       }
 
-      const still = await platformUserStillActive(context.client, read.subject.platformUserId);
+      const still = await platformUserStillActive(context.client, read.subject.platformUserId, read.issuedAt);
       if (!still.ok) {
         return rejected(reply, {
           ...NO_SUBJECT,

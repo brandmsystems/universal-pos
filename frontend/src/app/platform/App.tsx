@@ -4,7 +4,7 @@ import { createPlatformApi, type PlatformApi, type PlatformSession } from '../..
 import '../../styles/platform.css';
 import { cn } from 'cn';
 import {
-  BadgeIndianRupee, BarChart3, Globe, LayoutDashboard, Store, Layers, Receipt, ScrollText, Users, LogOut, Menu, X,
+  BadgeIndianRupee, BarChart3, Bell, Boxes, CalendarClock, Globe, SlidersHorizontal, LayoutDashboard, Store, Layers, Receipt, ScrollText, Users, LogOut, Menu, X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button.js';
 import { SignIn } from '../../features/auth/platform/SignIn.js';
@@ -14,6 +14,10 @@ import { Plans } from '../../features/billing/platform/Plans.js';
 import { Billing } from '../../features/billing/platform/Billing.js';
 import { AuditLogs } from '../../features/audit/platform/AuditLogs.js';
 import { Analytics } from '../../features/dashboard/platform/Analytics.js';
+import { BusinessCategories } from '../../features/settings/platform/BusinessCategories.js';
+import { Subscriptions } from '../../features/billing/platform/Subscriptions.js';
+import { NotificationBell, NotificationsPage } from '../../features/notifications/platform/Notifications.js';
+import { PlatformSettings } from '../../features/settings/platform/PlatformSettings.js';
 import { Staff } from '../../features/users/platform/Staff.js';
 import { SalesPersons } from '../../features/users/platform/SalesPersons.js';
 import { SalesDashboard } from '../../features/dashboard/platform/SalesDashboard.js';
@@ -87,9 +91,17 @@ function sectionsFor(shape: RoleShape): readonly Section[] {
     { path: 'restaurants', title: 'Restaurants', hint: 'every restaurant', icon: Store,
       render: (api, _s, sh) => <Restaurants api={api} can={sh.restaurants} /> },
   ];
+  if (shape.categories) {
+    sections.push({ path: 'business-categories', title: 'Business categories', hint: 'types & modules', icon: Boxes,
+      render: (api, _s, sh) => <BusinessCategories api={api} canEdit={sh.editCategories} /> });
+  }
   if (shape.staff) {
     sections.push({ path: 'sales-persons', title: 'Sales persons', hint: 'who sells', icon: BadgeIndianRupee,
       render: (api, session) => <SalesPersons api={api} selfId={session.platformUserId} /> });
+  }
+  if (shape.subscriptions) {
+    sections.push({ path: 'subscriptions', title: 'Subscriptions', hint: 'plans, renewals', icon: CalendarClock,
+      render: (api) => <Subscriptions api={api} /> });
   }
   sections.push({ path: 'plans', title: 'Plans', hint: 'Basic · Pro', icon: Layers,
     render: (api, _s, sh) => <Plans api={api} canPublish={sh.publishPlans} /> });
@@ -102,16 +114,25 @@ function sectionsFor(shape: RoleShape): readonly Section[] {
     sections.push({ path: 'analytics', title: 'Analytics', hint: 'counts & billing totals', icon: BarChart3,
       render: (api) => <Analytics api={api} /> });
   }
+  if (shape.notifications) {
+    sections.push({ path: 'notifications', title: 'Notifications', hint: 'what needs a look', icon: Bell,
+      render: (api, session) => <NotificationsPage api={api} userId={session.platformUserId} /> });
+  }
   if (shape.audit) {
     sections.push({ path: 'audit', title: 'Audit logs', hint: 'who did what', icon: ScrollText,
       render: (api) => <AuditLogs api={api} /> });
   }
   if (shape.staff) {
     sections.push({ path: 'staff', title: 'Platform staff', hint: 'who works here', icon: Users,
-      render: (api) => <Staff api={api} /> });
+      render: (api, session) => <Staff api={api} selfId={session.platformUserId} /> });
     // `platform.settings.edit`: Super Admin only, the role that holds `staff` here.
     sections.push({ path: 'countries', title: 'Countries', hint: 'currency & tax regions', icon: Globe,
       render: (api) => <Countries api={api} /> });
+  }
+  // `platform.settings.view`: read only, for every estate role; the server answers the read.
+  if (shape.settings) {
+    sections.push({ path: 'platform-settings', title: 'Platform settings', hint: 'policies & health', icon: SlidersHorizontal,
+      render: (api) => <PlatformSettings api={api} /> });
   }
   return sections;
 }
@@ -239,6 +260,9 @@ export function App(): ReactElement {
       {/* Mobile top bar. */}
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card px-4 py-3 md:hidden">
         <span className="text-sm font-bold tracking-tight">{activeSection.title}</span>
+        {shape.notifications && (
+          <NotificationBell api={api} userId={session.platformUserId} onOpen={() => open(sectionsFor(shape).find((s) => s.path === 'notifications')!)} />
+        )}
         <Button variant="outline" size="sm" onClick={() => setMobileNavOpen((v) => !v)}
           aria-expanded={mobileNavOpen} aria-label="Toggle navigation">
           {mobileNavOpen ? <X className="size-4" /> : <Menu className="size-4" />}
@@ -258,6 +282,17 @@ export function App(): ReactElement {
 
       <main className="min-w-0 grow p-4 sm:p-6 lg:p-8">
         <div className="mx-auto w-full max-w-7xl">
+          {/* The desktop top bar: where you are, and the notification bell. The mobile bar above carries both too. */}
+          <div className="mb-5 hidden items-center justify-between gap-3 border-b border-border pb-3 md:flex">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <span>{shape.home === 'sales' ? 'Sales console' : 'Control plane'}</span>
+              <span aria-hidden>/</span>
+              <span className="font-semibold text-foreground" aria-current="page">{activeSection.title}</span>
+            </nav>
+            {shape.notifications && (
+              <NotificationBell api={api} userId={session.platformUserId} onOpen={() => open(sectionsFor(shape).find((s) => s.path === 'notifications')!)} />
+            )}
+          </div>
           {activeSection.render(api, session, shape, profile)}
         </div>
       </main>

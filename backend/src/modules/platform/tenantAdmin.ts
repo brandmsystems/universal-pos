@@ -5,7 +5,8 @@ import { addressOf, checkedLogo, logoUrl, themeColorOf } from './branding.js';
 import { checkedModules, setTenantModules } from './tenantModules.js';
 import { defaultModulesFor } from '@universalpos/shared';
 import { adoptTenantContext } from '../../database/unitOfWork.js';
-import { checkedBusinessType } from './provisioning.js';
+import { BusinessTypeUnavailableError, checkedBusinessType } from './provisioning.js';
+import { categoryDisabled, defaultModulesForCategory } from './businessCategories.js';
 
 /**
  * A Super Admin's (and, for editing, a Salesperson's) hand on a restaurant
@@ -174,6 +175,8 @@ export async function editTenant(
     const current = await client.query<{ business_type: string }>(
       `SELECT business_type FROM platform.tenant WHERE id = $1`, [input.tenantId]);
     if (current.rows[0]!.business_type !== next) {
+      // Switching TO a type a Super Admin has switched off is a new selection of it.
+      if (await categoryDisabled(client, next)) throw new BusinessTypeUnavailableError(next, true);
       // Fixed once the business has taken an order: what it sold was recorded
       // under one kind of business, and a change would relabel its history.
       await adoptTenantContext(client, input.tenantId);
@@ -184,7 +187,7 @@ export async function editTenant(
       sets.push(`business_type = $${values.length}`);
       // A new kind of business starts from that kind's own modules, unless this
       // same request chooses them.
-      if (input.modules === undefined) modulesNext = [...defaultModulesFor(next)];
+      if (input.modules === undefined) modulesNext = [...await defaultModulesForCategory(client, next)];
     }
   }
   if (input.modules !== undefined) modulesNext = checkedModules(input.modules);

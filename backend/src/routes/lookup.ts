@@ -30,6 +30,12 @@ export const pathId = (request: FastifyRequest): string | null => {
   return typeof value === 'string' ? value : null;
 };
 
+/** The `:key` a route acts on (a registry key, not a uuid), for the audit row's target_id. */
+export const pathKey = (request: FastifyRequest): string | null => {
+  const value = (request.params as Record<string, unknown> | undefined)?.['key'];
+  return typeof value === 'string' ? value : null;
+};
+
 /** The stub. Reached only when a lookup misses, and marked so the gate can see it. */
 const unservedStub: Handler = async () => ({ ok: true });
 Object.defineProperty(unservedStub, UNSERVED, { value: true, enumerable: false });

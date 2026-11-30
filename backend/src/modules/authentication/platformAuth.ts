@@ -154,10 +154,12 @@ export async function authenticatePlatformUser(
 export async function platformUserStillActive(
   client: pg.ClientBase,
   platformUserId: string,
+  /** The refresh token's issue time (epoch seconds): refused when a revocation came after it. */
+  issuedAt?: number,
 ): Promise<{ readonly ok: true; readonly roleKey: string }
   | { readonly ok: false; readonly reason: PlatformAuthRejection }> {
-  const found = await client.query<{ status: string; role_key: string }>(
-    `SELECT u.status, r.key AS role_key
+  const found = await client.query<{ status: string; role_key: string; revoked_at: number | null }>(
+    `SELECT u.status, r.key AS role_key, floor(extract(epoch FROM u.sessions_revoked_at))::float8 AS revoked_at
        FROM platform.platform_user u
        JOIN platform.platform_role r ON r.id = u.platform_role_id
       WHERE u.id = $1`,
@@ -166,6 +168,10 @@ export async function platformUserStillActive(
   const user = found.rows[0];
   if (!user) return { ok: false, reason: 'credential_invalid' };
   if (user.status !== 'active') return { ok: false, reason: 'user_inactive' };
+  // A revocation ends every session issued before it (same rule as the registrar's per-request check).
+  if (issuedAt !== undefined && user.revoked_at !== null && issuedAt < user.revoked_at) {
+    return { ok: false, reason: 'user_inactive' };
+  }
   return { ok: true, roleKey: user.role_key };
 }
 

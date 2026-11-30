@@ -1,5 +1,5 @@
 import type { RouteDefinition, RoutePlan } from '../middleware/routeRegistry.js';
-import { handlerLookup, pathId, type Handler } from './lookup.js';
+import { handlerLookup, pathId, pathKey, type Handler } from './lookup.js';
 import type { PermissionKey } from '../modules/authz/permissions.js';
 import { posRoutes } from './pos.js';
 
@@ -281,6 +281,25 @@ export const platformRoutes = (handlers: Record<string, Handler> = {}): readonly
     // The Super Admin dashboard's recent-activity feed: a narrow projection of the audit log.
     { method: 'GET', url: '/audit/recent', plane: 'platform',
       permission: { plane: 'platform', key: 'platform.audit.view' }, audit: 'none', handler: h('recentActivity') },
+    // The Platform settings page: policies read from the code that enforces them, and what is not available.
+    { method: 'GET', url: '/settings/overview', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.settings.view' }, audit: 'none', handler: h('settingsOverview') },
+    // The notification feed (read only; the unread state lives in the browser).
+    { method: 'GET', url: '/notifications', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.self.view' }, audit: 'none', handler: h('notifications') },
+    // One business as the control plane knows it, and every subscription on the platform.
+    { method: 'GET', url: '/tenants/:id/detail', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.tenant.view' }, audit: 'none', handler: h('tenantDetail') },
+    { method: 'GET', url: '/subscriptions', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.subscription.view' }, audit: 'none', handler: h('subscriptions') },
+    // The registry's business types with the Super Admin's overrides. Read: every role that may read settings
+    // (the create wizard needs it); change: platform.settings.edit, Super Admin only.
+    { method: 'GET', url: '/business-categories', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.settings.view' }, audit: 'none', handler: h('businessCategories') },
+    { method: 'PATCH', url: '/business-categories/:key', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.settings.edit' },
+      audit: { action: 'business_category.changed', target: 'business_category', targetId: pathKey, afterIsResult: true },
+      handler: h('updateBusinessCategory') },
     // Estate analytics for the Super Admin dashboard and reports: control-plane tables only.
     { method: 'GET', url: '/analytics/overview', plane: 'platform',
       permission: { plane: 'platform', key: 'platform.analytics.view' }, audit: 'none', handler: h('analyticsOverview') },
@@ -386,6 +405,20 @@ export const platformRoutes = (handlers: Record<string, Handler> = {}): readonly
       permission: { plane: 'platform', key: 'platform.user.view' }, audit: 'none', handler: h('platformUsers') },
     { method: 'GET', url: '/sales-persons', plane: 'platform',
       permission: { plane: 'platform', key: 'platform.user.view' }, audit: 'none', handler: h('salesPersons') },
+    { method: 'GET', url: '/users/:id', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.user.view' }, audit: 'none', handler: h('platformUser') },
+    // A person's sign-in attempts from the 30-day security telemetry.
+    { method: 'GET', url: '/users/:id/activity', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.user.view' }, audit: 'none', handler: h('platformUserActivity') },
+    // Serves `platform.role.assign`: the subset rule, never self, never the last Super Admin; ends the person's sessions.
+    { method: 'POST', url: '/users/:id/role', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.role.assign' },
+      audit: { action: 'platform_user.role_changed', target: 'platform_user', targetId: pathId, afterIsResult: true },
+      handler: h('changePlatformUserRole') },
+    { method: 'POST', url: '/users/:id/sessions/revoke', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.user.suspend' },
+      audit: { action: 'platform_user.sessions_revoked', target: 'platform_user', targetId: pathId, afterIsResult: true },
+      handler: h('revokePlatformUserSessions') },
     { method: 'PATCH', url: '/users/:id', plane: 'platform',
       permission: { plane: 'platform', key: 'platform.user.edit' },
       audit: { action: 'platform_user.edited', target: 'platform_user', targetId: pathId, afterIsResult: true },
@@ -446,6 +479,8 @@ export const platformRoutes = (handlers: Record<string, Handler> = {}): readonly
       handler: h('revokePendingChange') },
     { method: 'GET', url: '/invoices', plane: 'platform',
       permission: { plane: 'platform', key: 'platform.invoice.view' }, audit: 'none', handler: h('invoices') },
+    { method: 'GET', url: '/invoices/:id', plane: 'platform',
+      permission: { plane: 'platform', key: 'platform.invoice.view' }, audit: 'none', handler: h('invoiceDetail') },
     { method: 'GET', url: '/dunning', plane: 'platform',
       permission: { plane: 'platform', key: 'platform.payment.view' }, audit: 'none', handler: h('dunning') },
     // Not `platform.payment.view`: that is a READ key, and read_only holds it.
@@ -672,7 +707,6 @@ export const PLATFORM_KEYS_WITHOUT_ROUTES: readonly string[] = [
   'platform.entitlement.view',
   'platform.entitlement.republish',
   'platform.refund.issue',
-  'platform.role.assign',
   'platform.impersonation.write',
   'platform.impersonation.view',
   'platform.usage.view',

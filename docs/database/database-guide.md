@@ -37,3 +37,17 @@ pnpm db:seed        # permission catalogue, plans, reference data
 ```
 
 Back up before a risky change: `docker exec <postgres> pg_dump -U postgres -Fc <db>`.
+
+## Control-plane tables and columns added in Phase 2
+
+- **0093 `platform_user_directory`:** `platform.platform_user` gains `employee_code` (unique case-insensitively
+  among those set, shape-checked), `joined_on` and `sessions_revoked_at` (a token issued before it is refused by
+  the registrar on every request and by refresh). Mobile number is the existing `phone`. The down drops the
+  three columns; the revocations themselves stay in `platform_audit_log`.
+- **0094 `business_categories`:** `platform.business_category` holds only the Super Admin's **overrides** of a
+  registry type (`enabled`, `description`, `icon`, `default_modules`), keyed by registry key with a shape CHECK, not
+  a list: the registry stays the only definition of a type. `platform.tenant.business_type`'s CHECK is widened to the
+  registry's eleven keys (adds the planned `gym`, `pharmacy`, `electronics`, `hardware`); the down narrows it again
+  and stops if a tenant somehow holds one.
+- No other migration. Analytics, the audit page, subscriptions, invoice detail, notifications and settings are
+  read models over existing `platform` tables and add no storage.

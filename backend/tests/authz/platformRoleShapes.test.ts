@@ -29,6 +29,7 @@ const WRITES: ReadonlyArray<{ label: string; key: string; shown: (s: Shape) => b
   { label: "manage a restaurant's staff sign-ins", key: 'platform.tenant.staff', shown: (s) => s.restaurants.manageStaff },
   { label: "change a restaurant's country", key: 'platform.tenant.country', shown: (s) => s.restaurants.changeCountry },
   { label: 'publish plan versions', key: 'platform.plan.version', shown: (s) => s.publishPlans },
+  { label: 'change a business category', key: 'platform.settings.edit', shown: (s) => s.editCategories },
 ];
 
 /** view entries: shown => the key is held. */
@@ -37,6 +38,10 @@ const VIEWS: ReadonlyArray<{ label: string; key: string; shown: (s: Shape) => bo
   { label: 'the Platform staff screen', key: 'platform.user.view', shown: (s) => s.staff },
   { label: 'the Audit logs screen', key: 'platform.audit.view', shown: (s) => s.audit },
   { label: 'the Analytics screen', key: 'platform.analytics.view', shown: (s) => s.analytics },
+  { label: 'the Business categories screen', key: 'platform.settings.view', shown: (s) => s.categories },
+  { label: 'the Subscriptions screen', key: 'platform.subscription.view', shown: (s) => s.subscriptions },
+  { label: 'the Notifications bell and page', key: 'platform.self.view', shown: (s) => s.notifications },
+  { label: 'the Platform settings page', key: 'platform.settings.view', shown: (s) => s.settings },
 ];
 
 const heldBy = (role: string): ReadonlySet<string> =>
@@ -101,7 +106,7 @@ describe('the console role shapes match the server role definitions', () => {
   });
 
   it('an unknown role gets the most restricted shape: every write off, no staff, no billing, no audit, no analytics', () => {
-    const everything = [...WRITES.map((c) => c.shown(RESTRICTED)), RESTRICTED.staff, RESTRICTED.billing, RESTRICTED.audit, RESTRICTED.analytics];
+    const everything = [...WRITES.map((c) => c.shown(RESTRICTED)), RESTRICTED.staff, RESTRICTED.billing, RESTRICTED.audit, RESTRICTED.analytics, RESTRICTED.categories, RESTRICTED.editCategories, RESTRICTED.subscriptions, RESTRICTED.notifications, RESTRICTED.settings];
     expect(everything.every((v) => v === false)).toBe(true);
   });
 

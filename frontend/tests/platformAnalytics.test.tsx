@@ -91,9 +91,13 @@ describe('the Analytics page', () => {
     }
     // Only a filter's options need /plans; the page shows the plans' names in the filter.
     expect([...host.querySelectorAll('#an-plan option')].map((o) => o.textContent)).toEqual(['Any plan', 'Basic', 'Standard']);
-    // The Restricted tile counts the three non-serving statuses it is told about (1 deactivated).
-    const tiles = [...host.querySelectorAll('span')].filter((s) => s.textContent === 'Restricted');
-    expect(tiles.length).toBeGreaterThan(0);
+    // Each tile's value is the server's count for that status, and Restricted adds up the non-serving ones.
+    const tile = (label: string): string => [...host.querySelectorAll('span')].find((x) => x.textContent === label)!.parentElement!.querySelectorAll('span')[1]!.textContent!;
+    expect(tile('Businesses')).toBe('7');
+    expect(tile('Active')).toBe('4');
+    expect(tile('Past due')).toBe('2');
+    expect(tile('Restricted'), 'one deactivated business').toBe('1');
+    expect(tile('Lapsed')).toBe('1');
   });
 
   it('says "no invoice" for an empty billing list instead of drawing zero money', async () => {

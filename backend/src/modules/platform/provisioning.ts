@@ -3,6 +3,7 @@ import { PlanRetiredError } from './planCatalogue.js';
 import { addressOf, themeColorOf } from './branding.js';
 import { publishAndAnnounce } from './entitlements.js';
 import { seedTenantModules } from './tenantModules.js';
+import { categoryDisabled, defaultModulesForCategory } from './businessCategories.js';
 import { SlugInvalidError, SlugTakenError, slugProblem } from './slug.js';
 import type pg from 'pg';
 import { grantOwnerMemberships, seedTenantSystemRoles } from '../authz/seed.js';
@@ -103,9 +104,11 @@ export function checkedBusinessType(value: string | undefined): BusinessTypeKey 
 export class BusinessTypeUnavailableError extends Error {
   readonly statusCode = 400;
   readonly code = 'business_type_unavailable';
-  constructor(requested: string) {
-    super(`business type ${JSON.stringify(requested)} cannot be selected. Selectable now: `
-      + `${selectableBusinessTypes().map((type) => type.key).join(', ')}.`);
+  constructor(requested: string, switchedOff = false) {
+    super(switchedOff
+      ? `business type ${JSON.stringify(requested)} has been switched off for new businesses by a Super Admin.`
+      : `business type ${JSON.stringify(requested)} cannot be selected. Selectable now: `
+        + `${selectableBusinessTypes().map((type) => type.key).join(', ')}.`);
     this.name = 'BusinessTypeUnavailableError';
   }
 }
@@ -243,6 +246,8 @@ export async function provisionTenant(
   }
 
   const businessType = checkedBusinessType(request.businessType);
+  // A Super Admin may switch a type off for NEW businesses (platform.business_category).
+  if (await categoryDisabled(client, businessType)) throw new BusinessTypeUnavailableError(businessType, true);
 
   // Before the idempotency claim, like the jurisdiction: a slug that could
   // never be stored is the caller's mistake and must not consume the key.
@@ -404,7 +409,7 @@ export async function provisionTenant(
   // plan-gated route reads it; a restaurant provisioned without one would be
   // refused stock, purchasing and every report until something else happened to
   // publish, which for a restaurant nobody touches is never.
-  await seedTenantModules(client, tenantId, request.businessType ?? 'restaurant', request.modules);
+  await seedTenantModules(client, tenantId, await defaultModulesForCategory(client, request.businessType ?? 'restaurant'), request.modules);
   await publishAndAnnounce(client, tenantId, 'provisioned');
 
   // ###########################################################################

@@ -1066,7 +1066,7 @@ byte-identical to the baseline, so the growth is Tailwind reading class-like wor
 Not verified: nothing here was run on a device. The `api` and `web` Docker images were rebuilt afterwards (2026-11-30) and the containers are healthy.
 
 
-### 15.3 Platform Super Admin brief (received 2026-11-30) — gap analysis and PLAN (**NOT APPROVED; no code written**)
+### 15.3 Platform Super Admin brief (received 2026-11-30) — gap analysis and PLAN (**APPROVED 2026-11-30 and built: see 15.4**)
 
 The brief is called "Phase 2"; the approved sequence calls this work **Phase 3 Platform Management**
 (Phase 2, the limited foundation, is finished). The plan below treats it as one body of work in slices.
@@ -1117,6 +1117,56 @@ slug, country, owner invite, modules, logo; platform users (`GET/POST /users`, `
 5. Subscription extend/cancel/suspend: define semantics, or defer.
 6. Notifications centre (slice G): now, or after slices A-F.
 7. "Pending activations" card: omit (no such state), or add a status through a migration.
+
+### 15.4 Phase 2 Platform Super Admin — implementation record (2026-11-30; slices A-H built; nothing committed)
+
+Approved on 2026-11-30 (decisions 1-7 of 15.3, all recommendations). Delivered in order A to H, each with tests; the
+Sales Manager role, MFA, CSRF and rate limiting were **not** built (Phase 3 and Phase 7). No Optical code, nginx or route-address change.
+
+| Slice | Built | Where |
+|---|---|---|
+| A Audit logs | `GET /audit` filtered, keyset-paged, field **names** only; Audit logs page | `modules/platform/auditLog.ts`, `features/audit/platform/AuditLogs.tsx` |
+| B Analytics + dashboard | `GET /analytics/overview`: tenant, subscription, plan, platform-user counts, registrations by month, billing totals per currency from issued/paid invoices; filters; client-side CSV. **No MRR (not derivable from invoices honestly) and no "pending activations" (no such state)** | `modules/platform/analytics.ts`, `features/dashboard/platform/Analytics.tsx` |
+| C Platform users | Employee ID, joining date, server-generated one-time password, role change, session revocation (registrar + refresh), login activity, user detail with role responsibilities; Manage dialog | migration 0093, `modules/platform/staff.ts`, `PlatformUserDialog.tsx` |
+| D Business categories | Overrides-only table (`enabled`, description, icon, starting modules); four planned categories added to the registry; wizard and edit modal honour it | migration 0094, `modules/platform/businessCategories.ts`, `BusinessCategories.tsx` |
+| E Tenants + subscriptions | `GET /tenants/:id/detail`, `GET /subscriptions` (price = the version sold), Subscriptions page, platform record in a business's detail dialog; **a subscription can no longer be moved onto a retired plan** (a gap found while building) | `modules/platform/subscriptionsView.ts`, `Subscriptions.tsx`, `TenantRecord.tsx` |
+| F Billing | `GET /invoices/:id` (lines, tax by head, parties as recorded, payments; token never returned), issue-date filters, derived `paymentState`, CSV | `billing/invoiceLedger.ts`, `InvoiceDialog.tsx`, `Billing.tsx` |
+| G Notifications | A feed **derived** from existing records (new/restricted businesses, subscriptions ending/past due/expired, failed payments, overdue invoices, failed jobs, locked accounts, repeated failed sign-ins, account changes); bell + page; unread kept per browser. **Deviation from the 15.3 plan: no `platform_notification` table and no migration 0095**, because a derived feed cannot go out of step with the records and needs no mutating route | `modules/platform/notificationFeed.ts`, `Notifications.tsx` |
+| H Platform settings | Read-only page: security policy read from the enforcing code, ladder days, countries, business types, health, jobs, notifications, and a "not available" list | `modules/platform/settingsOverview.ts`, `PlatformSettings.tsx` |
+
+Also added: a desktop top bar with breadcrumb and the notification bell (the mobile bar carries the bell too), sidebar entries
+for each screen (gated by the role-shape flags, held to the server's roles by `platformRoleShapes.test.ts`).
+
+**Migrations:** 0093 `platform_user_directory`, 0094 `business_categories` (both reversible; the reversibility test ran them on a database with data).
+**New API endpoints (13):** see `docs/api/api-guide.md`. Route count 198 to 211.
+**New permission key:** `platform.analytics.view` (super_admin, support, billing, read_only; never sales). `platform.role.assign` is now routed.
+
+**Permission matrix (control plane, this phase)**
+
+| Capability | super_admin | support | billing | read_only | sales |
+|---|---|---|---|---|---|
+| Audit logs (`platform.audit.view`) | yes | yes | yes | no | no |
+| Analytics (`platform.analytics.view`) | yes | yes | yes | yes | no |
+| Platform users: read / create / edit / role / sessions | yes | no | no | no | no |
+| Business categories: read / change (`settings.view` / `settings.edit`) | yes / yes | read | read | read | read (not drawn) |
+| Subscriptions, business detail, invoice detail | yes | yes | yes | yes | own book only |
+| Payments inside an invoice (`platform.payment.view`) | yes | yes | yes | yes | yes |
+| Notifications (sections follow the keys held) | all | audit-based and business items | same | business items | none |
+| Platform settings page | yes | yes | yes | yes | not drawn |
+
+**Verification (executed, 2026-11-30):** `tsc --noEmit` 0 errors (backend, frontend, shared); `pnpm test` **80 files / 1455 tests**;
+`pnpm test:web` **56 files / 493 tests**; `pnpm build` and `pnpm build:web` succeed; the web build has the same 31 assets as the baseline
+(`platform.js` +76 KB for the new screens; the three CSS bundles +1.1 to 1.3 KB each, from Tailwind reading the new files). Security tests added: a tenant
+token and an anonymous caller are refused on every new route; each role outside a key is refused (403) with nothing written; Salesperson scoping
+(404 for another rep's business, subscription, invoice); a revoked session is refused at the next request and at refresh; the last Super Admin cannot be
+demoted; no new module names an `app.*` table (asserted); the gateway token never leaves the database.
+
+**Remaining limitations and pending items**
+- No MFA, CSRF tokens, request rate limiting or refresh-token rotation (Phase 7); no invite link or email for platform users (a generated password is shown once); no manager assignment (Phase 3).
+- No MRR, no draft or partially-paid invoice states beyond what the records support, no subscription extend/cancel/suspend (semantics not defined), no payment gateway (Phase 8).
+- No Enterprise plan (absent until configured); Basic is the only plan sold, Standard and Pro are retired and cannot be moved onto.
+- No global search in the top bar. Responsive layout and the new screens were **not** checked on real devices or in a browser here.
+- Docker images were rebuilt after this work; the local database has migrations 0093 and 0094 applied.
 
 ---
 
@@ -1175,7 +1225,9 @@ Closed by Phase 8 acceptance; none of these is assumed true today.
 | 10 | Installed POS applications | Current PWA configuration unchanged; compatibility **not verified** until physical Android and iPhone tests are done | 5.2 | **Approved (unchanged). Verification pending devices** |
 | 11 | Till registration | The retired 0077 pairing-code type is not restored; security design prepared | 5.3 | **NOT APPROVED.** Design only; wait for separate approval |
 | 12 | `/platform` serving the Sales Manager | Yes, when the role exists | 5.1 | **Approved** (with 8) |
-| 13 | Phase 2 | Limited foundation scope; exclusions recorded | 15.1 | **APPROVED WITH LIMITED SCOPE** |
+| 13 | Phase 2 (foundation) | Limited foundation scope; exclusions recorded | 15.1 | **APPROVED WITH LIMITED SCOPE** |
+| 14 | Master roadmap, 8 phases | Replaces the old sequence; Sales Manager moved to Phase 3, MFA/CSRF/rate limiting to Phase 7 | 15.0 | **Adopted 2026-11-30** |
+| 15 | Phase 2 Platform Super Admin, slices A-H | All recommendations of 15.3 approved; built | 15.4 | **Approved and implemented** (not committed); device checks pending |
 
 ### 16.4 Unresolved questions and pending decisions (kept separate)
 

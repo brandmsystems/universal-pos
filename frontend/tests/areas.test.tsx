@@ -17,6 +17,10 @@ vi.mock('../src/features/dashboard/platform/SalesDashboard.js', () => ({ SalesDa
 vi.mock('../src/features/tenants/platform/Restaurants.js', () => ({ Restaurants: () => <p data-screen="">Restaurants</p> }));
 vi.mock('../src/features/billing/platform/Plans.js', () => ({ Plans: () => <p data-screen="">Plans</p> }));
 vi.mock('../src/features/billing/platform/Billing.js', () => ({ Billing: () => <p data-screen="">Billing</p> }));
+vi.mock('../src/features/settings/platform/PlatformSettings.js', () => ({ PlatformSettings: () => <p data-screen="">Platform settings</p> }));
+vi.mock('../src/features/notifications/platform/Notifications.js', () => ({ NotificationBell: () => <span data-bell="" />, NotificationsPage: () => <p data-screen="">Notifications</p> }));
+vi.mock('../src/features/billing/platform/Subscriptions.js', () => ({ Subscriptions: () => <p data-screen="">Subscriptions</p> }));
+vi.mock('../src/features/settings/platform/BusinessCategories.js', () => ({ BusinessCategories: () => <p data-screen="">Business categories</p> }));
 vi.mock('../src/features/dashboard/platform/Analytics.js', () => ({ Analytics: () => <p data-screen="">Analytics</p> }));
 vi.mock('../src/features/audit/platform/AuditLogs.js', () => ({ AuditLogs: () => <p data-screen="">Audit logs</p> }));
 vi.mock('../src/features/users/platform/Staff.js', () => ({ Staff: () => <p data-screen="">Platform staff</p> }));
@@ -84,13 +88,17 @@ async function clickEach(): Promise<{ screen: string; path: string }[]> {
 const SUPERADMIN_SECTIONS = [
   { screen: 'Estate dashboard', path: '/superadmin/dashboard' },
   { screen: 'Restaurants', path: '/superadmin/restaurants' },
+  { screen: 'Business categories', path: '/superadmin/business-categories' },
   { screen: 'Sales persons', path: '/superadmin/sales-persons' },
+  { screen: 'Subscriptions', path: '/superadmin/subscriptions' },
   { screen: 'Plans', path: '/superadmin/plans' },
   { screen: 'Billing', path: '/superadmin/billing' },
   { screen: 'Analytics', path: '/superadmin/analytics' },
+  { screen: 'Notifications', path: '/superadmin/notifications' },
   { screen: 'Audit logs', path: '/superadmin/audit' },
   { screen: 'Platform staff', path: '/superadmin/staff' },
   { screen: 'Countries', path: '/superadmin/countries' },
+  { screen: 'Platform settings', path: '/superadmin/platform-settings' },
 ];
 
 describe('Superadmin', () => {
@@ -99,7 +107,7 @@ describe('Superadmin', () => {
     await render('platform', '/superadmin');
     expect(window.location.pathname).toBe('/superadmin/dashboard');
     expect(host.textContent).toContain('control plane');
-    expect(entries()).toEqual(['Dashboard', 'Restaurants', 'Sales persons', 'Plans', 'Billing', 'Analytics', 'Audit logs', 'Platform staff', 'Countries']);
+    expect(entries()).toEqual(['Dashboard', 'Restaurants', 'Business categories', 'Sales persons', 'Subscriptions', 'Plans', 'Billing', 'Analytics', 'Notifications', 'Audit logs', 'Platform staff', 'Countries', 'Platform settings']);
     for (const entry of ADMIN_ENTRIES) expect(entries()).not.toContain(entry);
     expect(await clickEach()).toEqual(SUPERADMIN_SECTIONS);
   });

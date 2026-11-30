@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/card.js';
 import { Alert, AlertDescription } from '@/components/ui/alert.js';
 import { CopyField } from '../../../components/platform/kit.js';
 import { Pagination, TableToolbar, useClientTable } from '../../../components/platform/Pagination.js';
+import { PlatformUserDialog, ROLE_OPTIONS, type DirectoryRow } from './PlatformUserDialog.js';
 import { ListSkeleton } from '../../../components/platform/skeletons.js';
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -40,34 +41,13 @@ import {
  * standing between this screen and the one thing it needs to do today.
  */
 
-/** The fixed five, same set `platform.platform_role_key_known` enforces. A
- * client copy of catalogue vocabulary, same shape as `tokens.ts`'s status
- * word maps -- it can only grow by a migration, which is the forcing
- * function that keeps it honest. */
-const ROLE_OPTIONS: readonly { key: string; label: string }[] = [
-  { key: 'super_admin', label: 'Super Admin' },
-  { key: 'sales', label: 'Salesperson' },
-  { key: 'support', label: 'Support' },
-  { key: 'billing', label: 'Billing' },
-  { key: 'read_only', label: 'Read Only' },
-];
-
-interface StaffSummary {
-  readonly platformUserId: string;
-  readonly email: string;
-  readonly fullName: string;
-  readonly roleKey: string;
-  readonly roleName: string;
-  readonly status: string;
-  readonly createdAt: string;
-  readonly lastLoginAt: string | null;
-}
+type StaffSummary = DirectoryRow;
 
 const selectClass =
   'h-10 w-full rounded-md border border-input bg-transparent px-2.5 text-sm text-foreground '
   + 'focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
-export function Staff(props: { api: PlatformApi }): ReactElement {
+export function Staff(props: { api: PlatformApi; selfId: string }): ReactElement {
   const [rows, setRows] = useState<Remote<readonly StaffSummary[]>>(
     unknown<readonly StaffSummary[]>());
   const [creating, setCreating] = useState(false);
@@ -76,7 +56,11 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
   const [fullName, setFullName] = useState('');
   const [password, setPassword] = useState('');
   const [roleKey, setRoleKey] = useState('');
-  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const [phone, setPhone] = useState('');
+  const [employeeCode, setEmployeeCode] = useState('');
+  const [joinedOn, setJoinedOn] = useState('');
+  const [managing, setManaging] = useState<string | null>(null);
+  const [created, setCreated] = useState<{ email: string; password: string; generated: boolean } | null>(null);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [roleFilter, setRoleFilter] = useState('');
@@ -102,17 +86,22 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
 
   useEffect(() => { void read(); }, [read]);
 
+  // An empty password is allowed: the server makes one and shows it once.
   const ready = !busy && email.trim() !== '' && fullName.trim() !== ''
-    && password.length >= 12 && roleKey !== '';
+    && (password === '' || password.length >= 12) && roleKey !== '';
 
   async function submit(): Promise<void> {
     setBusy(true); setRefusal(null); setCreated(null);
     try {
-      await props.api.post('/users', {
-        email: email.trim(), fullName: fullName.trim(), password, roleKey,
+      const made = await props.api.post<{ generatedPassword?: string }>('/users', {
+        email: email.trim(), fullName: fullName.trim(), roleKey,
+        ...(password === '' ? {} : { password }),
+        ...(phone.trim() === '' ? {} : { phone: phone.trim() }),
+        ...(employeeCode.trim() === '' ? {} : { employeeCode: employeeCode.trim() }),
+        ...(joinedOn === '' ? {} : { joinedOn }),
       });
-      setCreated({ email: email.trim(), password });
-      setEmail(''); setFullName(''); setPassword(''); setRoleKey('');
+      setCreated({ email: email.trim(), password: made.generatedPassword ?? password, generated: made.generatedPassword !== undefined });
+      setEmail(''); setFullName(''); setPassword(''); setRoleKey(''); setPhone(''); setEmployeeCode(''); setJoinedOn('');
       await read();
     } catch (error) {
       setRefusal(error instanceof PlatformApiError
@@ -148,8 +137,8 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
             <div className="flex flex-col gap-2 rounded-lg border border-primary/40 bg-primary/10 p-4">
               <span className="text-sm font-bold text-primary">{created.email} was created.</span>
               <span className="text-sm leading-relaxed text-foreground">
-                There is no invite flow on this plane — hand them this password
-                directly, the same way the bootstrap script always has. It is
+                There is no invite flow on this plane yet — hand them this password
+                directly. {created.generated ? 'The server made it, so nobody had to invent one. ' : ''}It is
                 shown once and not stored anywhere this screen can read again.
               </span>
               <CopyField label="Password" value={created.password} secret />
@@ -175,13 +164,13 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
               <div className="flex flex-wrap gap-3.5">
                 <div className="flex flex-1 flex-col gap-1.5" style={{ flexBasis: 220 }}>
                   <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Password
+                    Password (optional)
                   </Label>
                   <PasswordInput value={password} autoComplete="new-password"
                     onChange={(e) => setPassword(e.target.value)}
                     className="h-10 font-mono" />
                   <span className="text-[11px] text-muted-foreground">
-                    at least 12 characters — set here, not chosen by them
+                    leave empty and the server makes a strong one and shows it once; or type at least 12 characters
                   </span>
                 </div>
                 <div className="flex flex-1 flex-col gap-1.5" style={{ flexBasis: 220 }}>
@@ -195,6 +184,21 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
                       <option key={option.key} value={option.key}>{option.label}</option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3.5">
+                <div className="flex flex-1 flex-col gap-1.5" style={{ flexBasis: 160 }}>
+                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Mobile (optional)</Label>
+                  <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" className="h-10" aria-label="Mobile number" />
+                </div>
+                <div className="flex flex-1 flex-col gap-1.5" style={{ flexBasis: 160 }}>
+                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Employee ID (optional)</Label>
+                  <Input value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} className="h-10" aria-label="Employee ID" />
+                </div>
+                <div className="flex flex-1 flex-col gap-1.5" style={{ flexBasis: 160 }}>
+                  <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Joining date (optional)</Label>
+                  <Input type="date" value={joinedOn} onChange={(e) => setJoinedOn(e.target.value)} className="h-10" aria-label="Joining date" />
                 </div>
               </div>
 
@@ -215,7 +219,7 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
       )}
 
       {rows.state === 'unknown' && rows.reason === 'never-read' ? (
-        <ListSkeleton label="platform staff" toolbar columns={['Name', 'Email', 'Role', 'Status', 'Last sign-in']} />
+        <ListSkeleton label="platform staff" toolbar columns={['Name', 'Email', 'Role', 'Status', 'Last sign-in', '']} />
       ) : rows.state === 'unknown' ? (
         <div className="rounded-lg border border-dashed border-border p-4 text-sm leading-relaxed text-muted-foreground">
           {rows.reason === 'not-permitted'
@@ -250,19 +254,23 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
                   <TableHead>Role</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Last sign-in</TableHead>
+                  <TableHead />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {table.matched.length === 0 && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={5} className="py-8 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={6} className="py-8 text-center text-sm text-muted-foreground">
                       No platform user matches this search.
                     </TableCell>
                   </TableRow>
                 )}
                 {table.visible.map((user) => (
                   <TableRow key={user.platformUserId}>
-                    <TableCell className="font-medium">{user.fullName}</TableCell>
+                    <TableCell className="font-medium">
+                      {user.fullName}
+                      {user.employeeCode !== null && <span className="ml-2 font-mono text-[11px] text-muted-foreground">{user.employeeCode}</span>}
+                    </TableCell>
                     <TableCell className="font-mono text-xs">{user.email}</TableCell>
                     <TableCell>{user.roleName}</TableCell>
                     <TableCell>
@@ -276,6 +284,9 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
                     <TableCell className="font-mono text-xs text-muted-foreground">
                       {user.lastLoginAt === null ? 'never' : user.lastLoginAt.slice(0, 10)}
                     </TableCell>
+                    <TableCell className="text-right">
+                      <Button type="button" size="sm" variant="outline" onClick={() => setManaging(user.platformUserId)}>Manage</Button>
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -284,6 +295,11 @@ export function Staff(props: { api: PlatformApi }): ReactElement {
           <Pagination page={table.page} total={table.matched.length} pageSize={table.pageSize}
             noun="platform users" onPage={table.setPage} />
         </>
+      )}
+
+      {managing !== null && rows.state !== 'unknown' && rows.value.some((u) => u.platformUserId === managing) && (
+        <PlatformUserDialog key={managing} api={props.api} user={rows.value.find((u) => u.platformUserId === managing)!}
+          selfId={props.selfId} onClose={() => setManaging(null)} onChanged={() => { void read(); }} />
       )}
     </div>
   );

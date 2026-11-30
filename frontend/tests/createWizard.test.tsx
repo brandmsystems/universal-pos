@@ -78,3 +78,54 @@ describe('Create wizard', () => {
     expect(boxes().get('products')?.checked ?? false).toBe(false);
   });
 });
+
+describe('Create wizard and the Super Admin\'s business categories', () => {
+  async function mountWith(categories: unknown): Promise<void> {
+    const api = {
+      get: async (path: string) => (path === '/business-categories' ? categories
+        : { available: true, problem: null, countries: [], currencies: [], defaultCountry: 'IN' }),
+    } as unknown as PlatformApi;
+    host = document.createElement('div');
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root!.render(<NewRestaurantModal api={api} open planOptions={[]} onClose={() => undefined} onCreated={() => undefined} />);
+    });
+    for (let i = 0; i < 3; i += 1) await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    await act(async () => { stepButton(/Kind of business/).click(); });
+  }
+  const offered = (): string[] => {
+    const select = [...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === 'restaurant')) as HTMLSelectElement;
+    return [...select.options].map((o) => o.value).filter((v) => v !== '');
+  };
+
+  it('does not offer a type a Super Admin has switched off, and starts a new business with the modules they chose', async () => {
+    await mountWith([
+      { key: 'restaurant', selectable: true, defaultModules: defaultModulesFor('restaurant') },
+      { key: 'general_retail', selectable: false, defaultModules: ['pos'] },
+    ]);
+    expect(offered()).toEqual(['restaurant']);
+    await chooseType('restaurant');
+    expect(boxes().get('kitchen')!.checked).toBe(true);
+  });
+
+  it('applies the overridden starting modules for the chosen type', async () => {
+    await mountWith([
+      { key: 'restaurant', selectable: true, defaultModules: ['pos', 'menu'] },
+      { key: 'general_retail', selectable: true, defaultModules: ['pos', 'products'] },
+    ]);
+    expect(offered().sort()).toEqual(['general_retail', 'restaurant']);
+    await chooseType('general_retail');
+    const held = boxes();
+    expect(held.get('products')!.checked).toBe(true);
+    expect(held.get('inventory')!.checked, 'a registry module the override dropped starts unticked').toBe(false);
+    expect(held.get('returns')?.checked ?? false).toBe(false);
+  });
+
+  it('falls back to the registry when the categories cannot be read (the server still refuses an unavailable type)', async () => {
+    await mountWith({ not: 'a list' });
+    expect(offered()).toEqual(expect.arrayContaining(['restaurant', 'general_retail']));
+    await chooseType('general_retail');
+    expect(boxes().get('inventory')!.checked).toBe(true);
+  });
+});

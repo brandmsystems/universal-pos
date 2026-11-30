@@ -136,7 +136,8 @@ describe('no secret value lives in a committed file', () => {
 
   it('is not vacuous: every pattern catches a synthetic secret built for the purpose', () => {
     const synthetic: Record<string, string> = {
-      'a private key block': '-----BEGIN RSA PRIVATE KEY-----',
+      // Assembled, so this file does not itself contain what the scan looks for (it is a tracked file).
+      'a private key block': `-----BEGIN RSA ${'PRIVATE'} KEY-----`,
       'an AWS access key id': `AKIA${'A'.repeat(16)}`,
       'a GitHub token': `ghp_${'a'.repeat(36)}`,
       'a Slack token': `xoxb-${'1'.repeat(12)}`,

@@ -55,14 +55,17 @@ export async function setTenantModules(
   return before.join() !== after.join();
 }
 
-/** A new tenant's modules: what the wizard sent, or the type's own defaults. */
+/**
+ * A new tenant's modules: what the wizard sent, or `defaults` (the type's own list, which the caller reads
+ * with `defaultModulesForCategory` so a Super Admin's override of the starting modules applies).
+ */
 export async function seedTenantModules(
   client: pg.ClientBase,
   tenantId: string,
-  businessType: string,
+  defaults: readonly string[],
   requested: unknown,
 ): Promise<readonly string[]> {
-  const keys = requested === undefined ? checkedModules([...defaultModulesFor(businessType)]) : checkedModules(requested);
+  const keys = requested === undefined ? checkedModules([...defaults]) : checkedModules(requested);
   await setTenantModules(client, tenantId, keys);
   return keys;
 }

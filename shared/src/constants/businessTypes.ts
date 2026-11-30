@@ -17,12 +17,19 @@
 
 export const BUSINESS_TYPE_KEYS = [
   'restaurant', 'optical', 'clothing', 'supermarket', 'mobile', 'salon', 'general_retail',
+  'gym', 'pharmacy', 'electronics', 'hardware',
 ] as const;
 export type BusinessTypeKey = (typeof BUSINESS_TYPE_KEYS)[number];
 
 export const DEFAULT_BUSINESS_TYPE: BusinessTypeKey = 'restaurant';
 
 export type BusinessTypeStatus = 'available' | 'preview' | 'planned';
+
+/** The icons the console can draw for a category (a fixed list, so a stored key is always drawable). */
+export const BUSINESS_CATEGORY_ICONS = [
+  'utensils', 'glasses', 'shirt', 'shopping-cart', 'smartphone', 'scissors', 'store', 'dumbbell', 'pill', 'cpu', 'wrench',
+] as const;
+export type BusinessCategoryIcon = (typeof BUSINESS_CATEGORY_ICONS)[number];
 
 /**
  * Every manager-screen section there is, by its address segment (`''` is the
@@ -71,6 +78,8 @@ export interface BusinessTheme {
 export type BusinessWorkflow = 'kitchen_order' | 'counter_sale';
 
 export interface BusinessTypeDefinition {
+  /** The category's own icon, which a Super Admin may override (`platform.business_category`). */
+  readonly icon: BusinessCategoryIcon;
   readonly key: BusinessTypeKey;
   readonly label: string;
   readonly description: string;
@@ -92,6 +101,7 @@ const NO_TABLE_SECTIONS: readonly AdminSectionKey[] = ADMIN_SECTION_KEYS.filter(
 
 export const BUSINESS_TYPES: Readonly<Record<BusinessTypeKey, BusinessTypeDefinition>> = {
   restaurant: {
+    icon: 'utensils',
     key: 'restaurant', label: 'Restaurant / Hotel', status: 'available', workflow: 'kitchen_order',
     description: 'Dine-in and parcels, kitchen tickets, bills and payments.',
     terms: {
@@ -104,6 +114,7 @@ export const BUSINESS_TYPES: Readonly<Record<BusinessTypeKey, BusinessTypeDefini
     theme: { id: 'restaurant', primary: null, radius: 'soft' },
   },
   general_retail: {
+    icon: 'store',
     key: 'general_retail', label: 'General retail', status: 'preview', workflow: 'counter_sale',
     description: 'Products and categories, inventory, billing and returns for any shop.',
     terms: {
@@ -116,6 +127,7 @@ export const BUSINESS_TYPES: Readonly<Record<BusinessTypeKey, BusinessTypeDefini
     theme: { id: 'retail', primary: '#2563eb', radius: 'sharp' },
   },
   optical: {
+    icon: 'glasses',
     key: 'optical', label: 'Optical shop', status: 'planned', workflow: 'counter_sale',
     description: 'Frames and lenses, prescriptions and eye-power records.',
     terms: {
@@ -128,6 +140,7 @@ export const BUSINESS_TYPES: Readonly<Record<BusinessTypeKey, BusinessTypeDefini
     theme: { id: 'optical', primary: '#0f766e', radius: 'round' },
   },
   clothing: {
+    icon: 'shirt',
     key: 'clothing', label: 'Clothing shop', status: 'planned', workflow: 'counter_sale',
     description: 'Sizes and colours, barcode labels, stock by variant and exchanges.',
     terms: {
@@ -140,6 +153,7 @@ export const BUSINESS_TYPES: Readonly<Record<BusinessTypeKey, BusinessTypeDefini
     theme: { id: 'clothing', primary: '#be185d', radius: 'round' },
   },
   supermarket: {
+    icon: 'shopping-cart',
     key: 'supermarket', label: 'Supermarket', status: 'planned', workflow: 'counter_sale',
     description: 'Barcode-first checkout, weighed and bulk goods, expiry and batches.',
     terms: {
@@ -152,6 +166,7 @@ export const BUSINESS_TYPES: Readonly<Record<BusinessTypeKey, BusinessTypeDefini
     theme: { id: 'supermarket', primary: '#15803d', radius: 'sharp' },
   },
   mobile: {
+    icon: 'smartphone',
     key: 'mobile', label: 'Mobile shop', status: 'planned', workflow: 'counter_sale',
     description: 'IMEI and serial numbers, warranty, accessories, repairs.',
     terms: {
@@ -164,6 +179,7 @@ export const BUSINESS_TYPES: Readonly<Record<BusinessTypeKey, BusinessTypeDefini
     theme: { id: 'mobile', primary: '#4f46e5', radius: 'soft' },
   },
   salon: {
+    icon: 'scissors',
     key: 'salon', label: 'Salon / Spa', status: 'planned', workflow: 'counter_sale',
     description: 'Services and packages, appointments, staff assignment, client history.',
     terms: {
@@ -174,6 +190,60 @@ export const BUSINESS_TYPES: Readonly<Record<BusinessTypeKey, BusinessTypeDefini
     navLabels: { menu: 'Services', bills: 'Appointments and bills', access: 'Staff' },
     modules: ['pos', 'services', 'appointments', 'staff_assignment', 'packages', 'client_history'],
     theme: { id: 'salon', primary: '#9333ea', radius: 'round' },
+  },
+  // The four below are DEFINED so the platform can list every category it intends to serve; each is
+  // `planned`, so none can be selected, enabled or given a tenant until its own workflow is built.
+  gym: {
+    icon: 'dumbbell',
+    key: 'gym', label: 'Gym / Fitness', status: 'planned', workflow: 'counter_sale',
+    description: 'Memberships and plans, attendance, trainers, packages.',
+    terms: {
+      item: 'Plan', items: 'Plans & packages', sale: 'Enrolment', sales: 'Enrolments',
+      customer: 'Member', customers: 'Members', business: 'Gym',
+    },
+    nav: NO_TABLE_SECTIONS,
+    navLabels: { menu: 'Plans & packages', bills: 'Enrolments and bills', access: 'Staff' },
+    modules: ['pos', 'services', 'memberships', 'attendance', 'packages', 'client_history'],
+    theme: { id: 'gym', primary: '#c2410c', radius: 'soft' },
+  },
+  pharmacy: {
+    icon: 'pill',
+    key: 'pharmacy', label: 'Pharmacy', status: 'planned', workflow: 'counter_sale',
+    description: 'Medicines by batch and expiry, prescriptions, controlled stock.',
+    terms: {
+      item: 'Medicine', items: 'Medicines', sale: 'Sale', sales: 'Sales',
+      customer: 'Patient', customers: 'Patients', business: 'Pharmacy',
+    },
+    nav: NO_TABLE_SECTIONS,
+    navLabels: { menu: 'Medicines', bills: 'Sales and bills' },
+    modules: ['pos', 'products', 'batches_expiry', 'prescriptions', 'inventory'],
+    theme: { id: 'pharmacy', primary: '#047857', radius: 'sharp' },
+  },
+  electronics: {
+    icon: 'cpu',
+    key: 'electronics', label: 'Electronics shop', status: 'planned', workflow: 'counter_sale',
+    description: 'Serial numbers, warranty, accessories, repairs and exchanges.',
+    terms: {
+      item: 'Product', items: 'Products & accessories', sale: 'Sale', sales: 'Sales',
+      customer: 'Customer', customers: 'Customers', business: 'Shop',
+    },
+    nav: NO_TABLE_SECTIONS,
+    navLabels: { menu: 'Products & accessories', bills: 'Sales and bills' },
+    modules: ['pos', 'products', 'serial_numbers', 'warranty', 'repairs', 'inventory'],
+    theme: { id: 'electronics', primary: '#1d4ed8', radius: 'sharp' },
+  },
+  hardware: {
+    icon: 'wrench',
+    key: 'hardware', label: 'Hardware shop', status: 'planned', workflow: 'counter_sale',
+    description: 'Items by size and unit, barcode labels, bulk and loose goods.',
+    terms: {
+      item: 'Item', items: 'Items', sale: 'Sale', sales: 'Sales',
+      customer: 'Customer', customers: 'Customers', business: 'Shop',
+    },
+    nav: NO_TABLE_SECTIONS,
+    navLabels: { menu: 'Items', bills: 'Sales and bills' },
+    modules: ['pos', 'products', 'variants', 'barcode_labels', 'inventory'],
+    theme: { id: 'hardware', primary: '#a16207', radius: 'sharp' },
   },
 };
 

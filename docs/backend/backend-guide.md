@@ -23,3 +23,13 @@ backend/src/
 
 Business-specific behaviour goes behind the registry's `status`/`workflow` and the
 catalogue `kind`, not into `if (type === ...)` branches.
+
+## Control-plane modules added in Phase 2 (`backend/src/modules/platform/`)
+
+`auditLog.ts` (filtered, keyset-paged audit read), `analytics.ts` (overview counts and billing totals),
+`businessCategories.ts` (registry overrides; `categoryDisabled` and `defaultModulesForCategory` are used by
+provisioning and tenant edit), `subscriptionsView.ts` (subscriptions list and a business's detail),
+`notificationFeed.ts` (derived staff feed), `settingsOverview.ts` (policies read from their enforcing code), and in
+`staff.ts` the role change, session revocation, user detail and login activity. `billing/invoiceLedger.ts` gained the
+invoice detail and date filters. Every one reads `platform` tables only (a test asserts no `app.*` name and no import
+of a tenant-plane module). The route layer stays thin; new SQL modules are justified in `rawSqlGate`'s `SQL_LAYER`.

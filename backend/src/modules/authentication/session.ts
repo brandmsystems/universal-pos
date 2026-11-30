@@ -160,7 +160,7 @@ export function issuePlatformSession(
 export function readPlatformRefreshClaims(
   token: unknown,
   key: string,
-): { subject: PlatformSessionSubject } | { refusal: RefreshRejection } {
+): { subject: PlatformSessionSubject; issuedAt: number } | { refusal: RefreshRejection } {
   if (typeof token !== 'string' || token.length === 0) {
     return { refusal: 'refresh_malformed' };
   }
@@ -188,7 +188,8 @@ export function readPlatformRefreshClaims(
     return { refusal: 'refresh_malformed' };
   }
 
-  return { subject: { platformUserId, roleKey } };
+  // `issuedAt` lets refresh refuse a token a revocation has ended (see platformUserStillActive).
+  return { subject: { platformUserId, roleKey }, issuedAt: typeof claims['iat'] === 'number' ? claims['iat'] : 0 };
 }
 
 export type RefreshRejection =

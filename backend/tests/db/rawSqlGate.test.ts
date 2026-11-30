@@ -73,6 +73,16 @@ const SQL_LAYER: Readonly<Record<string, string>> = {
     'the control-plane staff directory behind GET /users and POST /users: platform schema only, no tenant GUC, and no RLS to apply -- the same posture as platform/directory.ts beside it. platform.platform_user and platform.platform_role carry no tenant_id at all, so there is no repository shape for either',
   'modules/platform/tenantAdmin.ts':
     'edit, deactivate and reactivate a restaurant: platform.tenant only, no tenant GUC, no RLS to apply -- the same posture as platform/directory.ts. Each write locks the tenant row FOR UPDATE and republishes the entitlement document in the same transaction, which is a unit a repository over app.* has no shape for',
+  'modules/platform/notificationFeed.ts':
+    'the staff notification feed: read-only statements over platform.tenant, subscription, gateway_payment, invoice, job_run, platform_user, auth_attempt and platform_audit_log; no app.* table, nothing stored',
+  'modules/platform/subscriptionsView.ts':
+    'read-only subscription list and a business detail (modules, latest usage aggregates, subscription history) over control-plane tables; the price shown is the version the subscription was sold on; no app.* table',
+  'modules/platform/businessCategories.ts':
+    'the Super Admin\'s overrides of the business-type registry (platform.business_category) and a count of businesses per type from platform.tenant; control plane only, no app.* table',
+  'modules/platform/analytics.ts':
+    'read-only aggregates over the CONTROL PLANE tables (tenant, subscription, plan, platform_user, invoice, gateway_payment); it touches no app.* table, which platformAnalytics.test.ts asserts',
+  'modules/platform/auditLog.ts':
+    'a filtered, keyset-paged read of the append-only platform_audit_log with a tenant-name join; no before/after image leaves it, and it touches no app.* table',
   'modules/platform/activity.ts':
     'the Super Admin dashboard feed: one read-only projection of platform.platform_audit_log joined to platform.tenant. Control plane, no tenant GUC, no schema app',
   'modules/platform/tenantModules.ts':

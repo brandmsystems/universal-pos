@@ -116,12 +116,19 @@ export function registerPlatformRoute(
         // Salesperson switched off mid-afternoon could keep provisioning
         // restaurants until it expired. Checked here, per request, it ends at
         // the next click.
+        //
+        // And only a session issued AFTER the last revocation (`sessions_revoked_at`, set by a
+        // Super Admin's "end sessions" or a role change): the token's issue time is compared in
+        // whole seconds, so a person who signs in again right after is not locked out.
+        const issuedAt = typeof claims['iat'] === 'number' ? claims['iat'] : 0;
         const actor = await client.query<{ email: string; role_key: string }>(
           `SELECT u.email, r.key AS role_key
              FROM platform.platform_user u
              JOIN platform.platform_role r ON r.id = u.platform_role_id
-            WHERE u.id = $1 AND u.status = 'active'`,
-          [platformUserId],
+            WHERE u.id = $1 AND u.status = 'active'
+              AND (u.sessions_revoked_at IS NULL
+                   OR $2::float8 >= floor(extract(epoch FROM u.sessions_revoked_at)))`,
+          [platformUserId, issuedAt],
         );
         const actorRow = actor.rows[0];
         if (!actorRow) {

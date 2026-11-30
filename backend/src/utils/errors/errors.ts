@@ -741,6 +741,34 @@ export const ERROR_CONTRACT: Readonly<Record<string, Mapping>> = {
     status: 400, retryable: false,
     clientAction: 'fix the date range (at most 36 months), business type, status or plan filter',
   },
+  invoice_filter_invalid: {
+    status: 400, retryable: false,
+    clientAction: 'fix the date filter (YYYY-MM-DD, from not after to)',
+  },
+  invoice_unknown: {
+    status: 404, retryable: false,
+    clientAction: 'that invoice does not exist, or is not one you may see',
+  },
+  subscription_filter_invalid: {
+    status: 400, retryable: false,
+    clientAction: 'fix the status, plan, business type or ending-within filter',
+  },
+  tenant_unknown: {
+    status: 404, retryable: false,
+    clientAction: 'that business does not exist, or is not one you may see',
+  },
+  business_category_unknown: {
+    status: 404, retryable: false,
+    clientAction: 'use a business type key from the registry (GET /business-categories lists them)',
+  },
+  business_category_invalid: {
+    status: 400, retryable: false,
+    clientAction: 'fix the field the message names; a planned type cannot be enabled and one type must stay available',
+  },
+  platform_last_super_admin: {
+    status: 409, retryable: false,
+    clientAction: 'make another Super Admin first, then change this role',
+  },
   audit_filter_invalid: {
     status: 400, retryable: false,
     clientAction: 'fix the date, tenant or cursor filter; a cursor this endpoint did not issue is never retried',

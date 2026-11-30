@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import { directionOfChange } from './segments.js';
 import { applyExpansion, scheduleContraction, type ScheduledChange } from './scheduledChange.js';
+import { PlanRetiredError } from '../platform/planCatalogue.js';
 
 /**
  * A requested subscription change, routed to the arm the asymmetry demands.
@@ -180,16 +181,21 @@ export async function changeSubscription(
   const targetQuantity = request.targetQuantity ?? from.quantity;
 
   const target = await client.query<{
-    plan_id: string; price_minor: string; published_at: string | null;
+    plan_id: string; price_minor: string; published_at: string | null; plan_key: string; plan_status: string;
   }>(
-    `SELECT plan_id, price_minor::text, published_at::text
-       FROM platform.plan_version WHERE id = $1`,
+    `SELECT pv.plan_id, pv.price_minor::text, pv.published_at::text, p.key AS plan_key, p.status AS plan_status
+       FROM platform.plan_version pv JOIN platform.plan p ON p.id = pv.plan_id WHERE pv.id = $1`,
     [targetVersionId],
   );
   const targetRow = target.rows[0];
   if (!targetRow) throw new PlanVersionUnknownError(targetVersionId);
   if (targetRow.published_at === null) {
     throw new PlanVersionNotPublishedError(targetVersionId);
+  }
+  // A retired plan is no longer sold, so a subscription cannot be MOVED onto it (it may keep the version it
+  // is on, and change its seat count there: that is the same version, not a new sale of the plan).
+  if (targetVersionId !== from.planVersionId && targetRow.plan_status !== 'active') {
+    throw new PlanRetiredError(targetRow.plan_key);
   }
 
   if (targetVersionId === from.planVersionId && targetQuantity === from.quantity) {

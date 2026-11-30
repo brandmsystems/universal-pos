@@ -1,6 +1,10 @@
 import { recentActivity } from '../../modules/platform/activity.js';
 import { listAuditLog } from '../../modules/platform/auditLog.js';
 import { platformOverview } from '../../modules/platform/analytics.js';
+import { listSubscriptions, tenantDetail } from '../../modules/platform/subscriptionsView.js';
+import { notificationFeed } from '../../modules/platform/notificationFeed.js';
+import { settingsOverview } from '../../modules/platform/settingsOverview.js';
+import { listBusinessCategories, updateBusinessCategory } from '../../modules/platform/businessCategories.js';
 import type { FastifyRequest } from 'fastify';
 import type pg from 'pg';
 import { assertSubscriptionInBook } from '../../modules/platform/salesScope.js';
@@ -12,7 +16,8 @@ import {
 } from '../../modules/platform/directory.js';
 import { provisionTenant } from '../../modules/platform/provisioning.js';
 import {
-  createPlatformUser, listPlatformUsers, listSalesPersons, platformProfile, resetPlatformUserPassword,
+  changePlatformUserRole, createPlatformUser, listPlatformUsers, listSalesPersons, platformProfile,
+  platformUserDetail, platformUserLoginActivity, resetPlatformUserPassword, revokePlatformUserSessions,
   setPlatformUserStatus, updatePlatformUser,
 } from '../../modules/platform/staff.js';
 import {
@@ -37,7 +42,7 @@ import { JURISDICTIONS } from '../../modules/tax/jurisdictions.js';
 import { systemHealthReport } from '../../modules/platform/systemHealth.js';
 import { ImpersonationSessionNotRevocableError, MAX_SESSION_MINUTES, revokeImpersonation, startImpersonation, type ImpersonationReasonCode } from '../../modules/platform/impersonation.js';
 import { dunningQueue, recordOutreach } from '../../modules/billing/dunning.js';
-import { listInvoices } from '../../modules/billing/invoiceLedger.js';
+import { invoiceDetail, listInvoices } from '../../modules/billing/invoiceLedger.js';
 import { changeSubscription } from '../../modules/billing/planChange.js';
 import {
   pendingChangeFor, revokeScheduledChange,
@@ -219,6 +224,37 @@ export function platformHandlers(
 
     recentActivity: async (request, _reply, context) =>
       recentActivity(context.client, { limit: queryLimit(request) }),
+
+    // The policies the platform runs under, read from the code and settings that enforce them (read only).
+    settingsOverview: async (_request, _reply, context) => settingsOverview(context.client),
+
+    // The staff notification feed, derived from existing records; each section is read only if the caller's role
+    // holds the key that reads it. A Salesperson has no feed (their console is their own book).
+    notifications: async (request, _reply, context) => {
+      const role = actingRoleKey(request);
+      const holds = (key: Parameters<typeof platformRoleHolds>[1]): boolean => role !== 'sales' && platformRoleHolds(role, key);
+      return notificationFeed(context.client, {
+        tenants: holds('platform.tenant.view'), subscriptions: holds('platform.subscription.view'),
+        payments: holds('platform.payment.view'), invoices: holds('platform.invoice.view'), jobs: holds('platform.settings.view'),
+        security: holds('platform.user.view'), accounts: holds('platform.audit.view'),
+      }, queryLimit(request));
+    },
+
+    // A business's detail (modules, latest usage aggregates, subscription history) and the platform-wide
+    // subscriptions list. A Salesperson sees only the businesses they provisioned.
+    tenantDetail: async (request, _reply, context) => tenantDetail(context.client, param(request, 'id'), salesScope(request)),
+    subscriptions: async (request, _reply, context) =>
+      listSubscriptions(context.client, {
+        status: queryString(request, 'status'), planKey: queryString(request, 'plan'),
+        businessType: queryString(request, 'businessType'),
+        endingWithinDays: queryString(request, 'endingWithinDays') === undefined ? undefined : Number(queryString(request, 'endingWithinDays')),
+        limit: queryLimit(request), provisionedByPlatformUserId: salesScope(request),
+      }),
+
+    // Business categories: the registry's types with the Super Admin's few overrides (businessCategories.ts).
+    businessCategories: async (_request, _reply, context) => listBusinessCategories(context.client),
+    updateBusinessCategory: async (request, _reply, context) =>
+      updateBusinessCategory(context.client, param(request, 'key'), body<Record<string, unknown>>(request), actingPlatformUserId(request)),
 
     // The Super Admin's analytics: counts and billing totals from control-plane tables only.
     analyticsOverview: async (request, _reply, context) =>
@@ -464,24 +500,46 @@ export function platformHandlers(
      */
     createPlatformUser: async (request, _reply, context) => {
       const input = body<{
-        email: string; fullName: string; password: string; roleKey: string; phone?: unknown;
+        email: string; fullName: string; password?: string; roleKey: string; phone?: unknown;
+        employeeCode?: unknown; joinedOn?: unknown;
       }>(request);
       return createPlatformUser(context.client, {
         email: input.email, fullName: input.fullName, password: input.password,
-        roleKey: input.roleKey, phone: input.phone,
+        roleKey: input.roleKey, phone: input.phone, employeeCode: input.employeeCode, joinedOn: input.joinedOn,
         createdByPlatformUserId: actingPlatformUserId(request),
         granterRoleKey: actingRoleKey(request),
       });
     },
 
     updatePlatformUser: async (request, _reply, context) => {
-      const input = body<{ fullName?: unknown; email?: unknown; phone?: unknown }>(request);
+      const input = body<{ fullName?: unknown; email?: unknown; phone?: unknown; employeeCode?: unknown; joinedOn?: unknown }>(request);
       return updatePlatformUser(context.client, {
         platformUserId: param(request, 'id'),
         actorRoleKey: actingRoleKey(request),
         fullName: input.fullName, email: input.email, phone: input.phone,
+        employeeCode: input.employeeCode, joinedOn: input.joinedOn,
       });
     },
+
+    platformUser: async (request, _reply, context) => platformUserDetail(context.client, param(request, 'id')),
+
+    platformUserActivity: async (request, _reply, context) =>
+      platformUserLoginActivity(context.client, param(request, 'id'), queryLimit(request)),
+
+    changePlatformUserRole: async (request, _reply, context) =>
+      changePlatformUserRole(context.client, {
+        platformUserId: param(request, 'id'),
+        roleKey: body<{ roleKey?: unknown }>(request).roleKey,
+        actorId: actingPlatformUserId(request),
+        actorRoleKey: actingRoleKey(request),
+      }),
+
+    revokePlatformUserSessions: async (request, _reply, context) =>
+      revokePlatformUserSessions(context.client, {
+        platformUserId: param(request, 'id'),
+        actorId: actingPlatformUserId(request),
+        actorRoleKey: actingRoleKey(request),
+      }),
 
     setPlatformUserStatus: async (request, _reply, context) =>
       setPlatformUserStatus(context.client, {
@@ -583,6 +641,16 @@ export function platformHandlers(
         status: queryString(request, 'status'),
         overdueOnly: queryFlag(request, 'overdue'),
         limit: queryLimit(request),
+        from: queryString(request, 'from'),
+        to: queryString(request, 'to'),
+      }),
+
+    // One invoice with its lines, tax by head and payments. Payments need `platform.payment.view`, a separate
+    // key from the invoice's own; without it they come back as null (not permitted), never as an empty list.
+    invoiceDetail: async (request, _reply, context) =>
+      invoiceDetail(context.client, param(request, 'id'), {
+        provisionedByPlatformUserId: salesScope(request),
+        includePayments: platformRoleHolds(actingRoleKey(request), 'platform.payment.view'),
       }),
 
     /**

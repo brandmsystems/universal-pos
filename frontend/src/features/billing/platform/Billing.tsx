@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/table.js';
 import { minorFrom, typedFromMinor } from '../../../lib/money.js';
 import { Switch } from '@/components/ui/switch.js';
+import { InvoiceDialog, STATE_WORDS } from './InvoiceDialog.js';
 
 /**
  * What is owed, and who has been chased about it.
@@ -48,6 +49,23 @@ interface Invoice {
   readonly capturedMinor: number;
   readonly paidAt: string | null;
   readonly overdue: boolean;
+  /** Derived by the server (paid, partially_paid, unpaid, void). Absent from an older server. */
+  readonly paymentState?: string;
+}
+
+/** A cell that a spreadsheet would run as a formula is made text first; quotes and commas are escaped. */
+export function csvCell(value: string | number): string {
+  const text = String(value);
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+}
+
+/** The invoices shown, one row each, amounts in minor units so nothing is rounded for the spreadsheet. */
+export function invoicesCsv(rows: readonly Invoice[]): string {
+  const head = ['Invoice', 'Restaurant', 'Issued', 'Due', 'Currency', 'Total (minor units)', 'Collected (minor units)', 'Status'];
+  const body = rows.map((r) => [r.number, r.tenantSlug, r.issueDate.slice(0, 10), r.dueDate.slice(0, 10), r.currency, r.totalMinor, r.capturedMinor,
+    `${STATE_WORDS[r.paymentState ?? r.status] ?? r.status}${r.overdue ? ' (overdue)' : ''}`]);
+  return [head, ...body].map((line) => line.map(csvCell).join(',')).join('\r\n');
 }
 
 interface DunningRow {
@@ -76,6 +94,9 @@ export function Billing(props: { api: PlatformApi }): ReactElement {
   const [invoices, setInvoices] = useState<Remote<readonly Invoice[]>>(
     unknown<readonly Invoice[]>());
   const [overdueOnly, setOverdueOnly] = useState(false);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [viewing, setViewing] = useState<string | null>(null);
 
   const [openTenant, setOpenTenant] = useState<string | null>(null);
   const [channel, setChannel] = useState<Channel | ''>('');
@@ -105,17 +126,21 @@ export function Billing(props: { api: PlatformApi }): ReactElement {
     }
   }, [props.api]);
 
-  const readInvoices = useCallback(async (overdue: boolean): Promise<void> => {
+  const readInvoices = useCallback(async (overdue: boolean, fromDay: string, toDay: string): Promise<void> => {
+    const q = new URLSearchParams();
+    if (overdue) q.set('overdue', 'true');
+    if (fromDay !== '') q.set('from', fromDay);
+    if (toDay !== '') q.set('to', toDay);
+    const text = q.toString();
     try {
-      setInvoices(known(await props.api.get<readonly Invoice[]>(
-        `/invoices${overdue ? '?overdue=true' : ''}`)));
+      setInvoices(known(await props.api.get<readonly Invoice[]>(`/invoices${text === '' ? '' : `?${text}`}`)));
     } catch (error) {
       setInvoices((current) => failed(error, current));
     }
   }, [props.api]);
 
   useEffect(() => { void readQueue(); }, [readQueue]);
-  useEffect(() => { void readInvoices(overdueOnly); }, [readInvoices, overdueOnly]);
+  useEffect(() => { void readInvoices(overdueOnly, from, to); }, [readInvoices, overdueOnly, from, to]);
 
   async function record(tenantId: string): Promise<void> {
     if (channel === '') return;
@@ -290,6 +315,18 @@ export function Billing(props: { api: PlatformApi }): ReactElement {
             <Switch checked={overdueOnly} onCheckedChange={setOverdueOnly} aria-label="Overdue only" />
             Overdue only
           </label>
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            Issued from
+            <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Issued from" className="h-9 w-40" />
+          </label>
+          <label className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            to
+            <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Issued to" className="h-9 w-40" />
+          </label>
+          {invoices.state !== 'unknown' && invoices.value.length > 0 && (
+            <Button type="button" size="sm" variant="outline" className="ml-auto"
+              onClick={() => exportCsv(invoicesCsv(invoiceTable.matched))}>Export CSV</Button>
+          )}
         </div>
 
         {invoices.state === 'unknown' ? (
@@ -299,7 +336,7 @@ export function Billing(props: { api: PlatformApi }): ReactElement {
             : <Missing what="invoices" reason={invoices.reason} />
         ) : invoices.value.length === 0 ? (
           <span className="text-sm text-muted-foreground">
-            {overdueOnly ? 'No invoice is overdue.' : 'No invoices have been raised.'}
+            {overdueOnly ? 'No invoice is overdue.' : from !== '' || to !== '' ? 'No invoice was issued in this period.' : 'No invoices have been raised.'}
           </span>
         ) : (
           <>
@@ -325,11 +362,12 @@ export function Billing(props: { api: PlatformApi }): ReactElement {
                     <TableHead>Total</TableHead>
                     <TableHead>Captured</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {invoiceTable.matched.length === 0 && (
-                    <NoMatch columns={7} />
+                    <NoMatch columns={8} />
                   )}
                   {invoiceTable.visible.map((invoice) => (
                     <TableRow key={invoice.invoiceId}>
@@ -358,9 +396,12 @@ export function Billing(props: { api: PlatformApi }): ReactElement {
                           'font-semibold',
                           invoice.overdue ? 'text-status-warn' : 'text-muted-foreground',
                         )}>
-                          {invoiceStatusWord(invoice.status)}
+                          {invoice.paymentState === 'partially_paid' ? STATE_WORDS['partially_paid'] : invoiceStatusWord(invoice.status)}
                           {invoice.overdue && ' · overdue'}
                         </span>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button type="button" size="sm" variant="outline" onClick={() => setViewing(invoice.invoiceId)}>View</Button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -372,8 +413,17 @@ export function Billing(props: { api: PlatformApi }): ReactElement {
           </>
         )}
       </section>
+      {viewing !== null && <InvoiceDialog api={props.api} invoiceId={viewing} onClose={() => setViewing(null)} />}
     </div>
   );
+}
+
+function exportCsv(text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url; link.download = `invoices-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(link); link.click(); link.remove();
+  URL.revokeObjectURL(url);
 }
 
 function NoMatch(props: { columns: number }): ReactElement {

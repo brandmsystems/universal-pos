@@ -40,6 +40,16 @@ export interface RoleShape {
   readonly audit: boolean;
   /** The Analytics screen (`platform.analytics.view`). */
   readonly analytics: boolean;
+  /** The Platform settings page (`platform.settings.view`), read only. */
+  readonly settings: boolean;
+  /** The notification bell and page (`platform.self.view`; the server filters the feed to what the role may read). */
+  readonly notifications: boolean;
+  /** The Subscriptions screen (`platform.subscription.view`). */
+  readonly subscriptions: boolean;
+  /** The Business categories screen (`platform.settings.view`). */
+  readonly categories: boolean;
+  /** Changing a category (`platform.settings.edit`): Super Admin only. */
+  readonly editCategories: boolean;
   readonly restaurants: RestaurantPermissions;
 }
 
@@ -50,26 +60,26 @@ export const NOTHING: RestaurantPermissions = {
 
 export const ROLE_SHAPES: Readonly<Record<string, RoleShape>> = {
   super_admin: {
-    home: 'estate', staff: true, billing: true, publishPlans: true, audit: true, analytics: true,
+    home: 'estate', staff: true, billing: true, publishPlans: true, audit: true, analytics: true, notifications: true, settings: true, subscriptions: true, categories: true, editCategories: true,
     restaurants: { create: true, edit: true, toggleStatus: true, changeSubscription: true, rename: true, manageStaff: true, changeCountry: true },
   },
   sales: {
-    home: 'sales', staff: false, billing: false, publishPlans: false, audit: false, analytics: false,
+    home: 'sales', staff: false, billing: false, publishPlans: false, audit: false, analytics: false, notifications: false, settings: false, subscriptions: false, categories: false, editCategories: false,
     restaurants: { create: true, edit: true, toggleStatus: false, changeSubscription: true, rename: false, manageStaff: true, changeCountry: true },
   },
   support: {
-    home: 'estate', staff: false, billing: true, publishPlans: false, audit: true, analytics: true,
+    home: 'estate', staff: false, billing: true, publishPlans: false, audit: true, analytics: true, notifications: true, settings: true, subscriptions: true, categories: true, editCategories: false,
     restaurants: { ...NOTHING, edit: true },
   },
   billing: {
-    home: 'estate', staff: false, billing: true, publishPlans: true, audit: true, analytics: true,
+    home: 'estate', staff: false, billing: true, publishPlans: true, audit: true, analytics: true, notifications: true, settings: true, subscriptions: true, categories: true, editCategories: false,
     restaurants: { ...NOTHING, toggleStatus: true, changeSubscription: true },
   },
   read_only: {
-    home: 'estate', staff: false, billing: true, publishPlans: false, audit: false, analytics: true, restaurants: NOTHING,
+    home: 'estate', staff: false, billing: true, publishPlans: false, audit: false, analytics: true, notifications: true, settings: true, subscriptions: true, categories: true, editCategories: false, restaurants: NOTHING,
   },
 };
 
 export const RESTRICTED: RoleShape = {
-  home: 'estate', staff: false, billing: false, publishPlans: false, audit: false, analytics: false, restaurants: NOTHING,
+  home: 'estate', staff: false, billing: false, publishPlans: false, audit: false, analytics: false, notifications: false, settings: false, subscriptions: false, categories: false, editCategories: false, restaurants: NOTHING,
 };

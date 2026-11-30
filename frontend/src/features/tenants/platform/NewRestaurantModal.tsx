@@ -80,9 +80,14 @@ export function NewRestaurantModal(props: {
   // The wizard's modules step starts from the chosen type's own modules; changing the type resets them.
   const [modules, setModules] = useState<readonly string[]>([]);
   const [step, setStep] = useState(0);
+  // What the platform offers right now (a type can be switched off, and its starting modules changed, by a
+  // Super Admin). A failed read falls back to the registry, and the server refuses a type that is off anyway.
+  const [categories, setCategories] = useState<readonly { key: string; selectable: boolean; defaultModules: readonly string[] }[] | null>(null);
+  const startingModules = (key: string): readonly string[] => categories?.find((c) => c.key === key)?.defaultModules ?? defaultModulesFor(key);
+  const typeOptions = BUSINESS_TYPE_OPTIONS.filter((option) => categories === null || categories.find((c) => c.key === option.value)?.selectable === true);
   const setBusinessType = (key: string): void => {
     setBusinessTypeRaw(key);
-    setModules(key === '' ? [] : [...defaultModulesFor(key)]);
+    setModules(key === '' ? [] : [...startingModules(key)]);
   };
   const toggleModule = (key: string): void => {
     if (key === CORE_MODULE) return;
@@ -108,6 +113,8 @@ export function NewRestaurantModal(props: {
   useEffect(() => {
     if (!props.open) return;
     let live = true;
+    props.api.get<readonly { key: string; selectable: boolean; defaultModules: readonly string[] }[]>('/business-categories')
+      .then((read) => { if (live && Array.isArray(read)) setCategories(read); }).catch(() => undefined);
     props.api.get<CountrySettings>('/countries').then((read) => {
       if (!live) return;
       setCountries(read);
@@ -426,10 +433,10 @@ export function NewRestaurantModal(props: {
             <section className="flex flex-col gap-3">
               <span className="text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground">Kind of business and modules</span>
               <SelectField label="Kind of business" value={businessType} onChange={setBusinessType} required
-                placeholder="Choose a kind of business" options={BUSINESS_TYPE_OPTIONS}
+                placeholder="Choose a kind of business" options={typeOptions}
                 hint={show(errors.businessType) ?? (businessType === '' ? 'Sets the screens, words, look and starting modules. Fixed once it has taken an order.' : businessTypeOf(businessType).description)} />
               {businessType !== '' && (
-                <ModulePicker type={businessType} chosen={modules} onToggle={toggleModule} />
+                <ModulePicker defaults={startingModules(businessType)} chosen={modules} onToggle={toggleModule} />
               )}
             </section>
           )}
@@ -494,9 +501,9 @@ const moduleLabel = (key: string): string => key.replace(/_/g, ' ').replace(/^./
 
 /** The type's own modules, ticked; every other module offered unticked. The till is always on. */
 function ModulePicker(props: {
-  type: string; chosen: readonly string[]; onToggle: (key: string) => void;
+  defaults: readonly string[]; chosen: readonly string[]; onToggle: (key: string) => void;
 }): ReactElement {
-  const own = defaultModulesFor(props.type);
+  const own = props.defaults;
   const others = BUSINESS_MODULE_KEYS.filter((key) => !own.includes(key));
   const box = (key: string): ReactElement => (
     <label key={key} className="flex items-center gap-2 text-sm text-foreground">

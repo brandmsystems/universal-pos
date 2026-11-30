@@ -14,6 +14,7 @@ import {
 import type { CountrySettings, PlanOption, PlanVersion, TenantSummary } from '../../../types/restaurant.js';
 import { restaurantLinks } from '../../../lib/restaurantPath.js';
 import { TenantStaff } from './TenantStaff.js';
+import { TenantRecord } from './TenantRecord.js';
 import {
   ADDRESS_MIN_LENGTH, businessTypeOf, entitlementsFromTerms, normaliseThemeColor, selectableBusinessTypes, slugProblem,
 } from '@universalpos/shared';
@@ -45,6 +46,16 @@ export function EditRestaurantModal(props: {
   const [themeColor, setThemeColor] = useState('');
   const [themeColorSecondary, setThemeColorSecondary] = useState('');
   const [businessType, setBusinessType] = useState('restaurant');
+  // Types a Super Admin has switched off are not offered as a NEW choice; the business's own current type stays listed.
+  const [offered, setOffered] = useState<ReadonlySet<string> | null>(null);
+  useEffect(() => {
+    if (props.tenant === null) return;
+    let live = true;
+    props.api.get<readonly { key: string; selectable: boolean }[]>('/business-categories')
+      .then((read) => { if (live && Array.isArray(read)) setOffered(new Set(read.filter((c) => c.selectable).map((c) => c.key))); })
+      .catch(() => undefined);
+    return () => { live = false; };
+  }, [props.api, props.tenant]);
   const [logo, setLogo] = useState<LogoChoice | null>(null);
   const [logoRemoved, setLogoRemoved] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
@@ -149,7 +160,9 @@ export function EditRestaurantModal(props: {
             hint="The restaurant's address and sign-in path. Only a Super Admin can change it." />
         )}
         <SelectField label="Kind of business" value={businessType} onChange={setBusinessType}
-          options={selectableBusinessTypes().map((type) => ({ value: type.key, label: type.status === 'preview' ? `${type.label} (preview)` : type.label }))}
+          options={selectableBusinessTypes()
+            .filter((type) => offered === null || offered.has(type.key) || type.key === businessTypeOf(props.tenant?.businessType).key)
+            .map((type) => ({ value: type.key, label: type.status === 'preview' ? `${type.label} (preview)` : type.label }))}
           hint="Sets the screens, words and look. Fixed once the business has taken an order; the server refuses a change after that." />
         <TextArea label="Address" value={address} onChange={setAddress}
           hint={addressError ?? 'Where the restaurant is.'} />
@@ -508,6 +521,8 @@ export function RestaurantDetailModal(props: {
               <Row label="Revenue collected">{formatMoney(tenant.revenueMinor, tenant.defaultCurrency)}</Row>
             </dl>
           </section>
+
+          <TenantRecord api={props.api} tenantId={tenant.tenantId} />
 
           <section className="flex flex-col gap-2.5">
             <span className="text-[11px] font-semibold uppercase tracking-wide text-subtle-foreground">Sales person</span>
